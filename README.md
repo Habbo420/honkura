@@ -3,17 +3,21 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.2, Phase 1 in progress.** The server side of accounts, library, uploads (EPUB, PDF, CBZ, CBR),
-folders, reading pages and progress sync works.
-The web app (library screens and the two readers) is next.
+**Status: 0.0.4, Phase 1 ready for its check.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
+and account management.
 
 ## Run it for development (Fedora)
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e 'backend[dev]'
-.venv/bin/honkura serve          # http://localhost:8000/api/docs
+(cd frontend && npm install && npm run build)   # build the web app once
+.venv/bin/honkura serve          # open http://localhost:8000
 ```
+
+While working on the web app, run `npm run dev` in `frontend/` as well and open http://localhost:5173
+(it sends API calls to the server on port 8000).
 
 Files go to `./data` and the database to `./db` (change with `HONKURA_DATA_DIR` / `HONKURA_DB_DIR`).
 The first account you register becomes the admin. After that, only the admin can create accounts.

@@ -1,0 +1,42 @@
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth";
+import Layout from "./components/Layout";
+import { Spinner } from "./components/ui";
+import LoginPage from "./pages/Login";
+import LibraryPage from "./pages/Library";
+import SeriesPage from "./pages/SeriesPage";
+import BookPage from "./pages/BookPage";
+import BrowsePage from "./pages/Browse";
+import DownloadsPage from "./pages/Downloads";
+import SettingsPage from "./pages/Settings";
+
+// The readers pull in big libraries (EPUB and PDF engines), so load them only when needed.
+const MangaReader = lazy(() => import("./pages/MangaReader"));
+const BookReader = lazy(() => import("./pages/BookReader"));
+const PdfReader = lazy(() => import("./pages/PdfReader"));
+
+export default function App() {
+  const { user, loading } = useAuth();
+  if (loading) return <Spinner full />;
+  if (!user) return <LoginPage />;
+
+  return (
+    <Suspense fallback={<Spinner full />}>
+      <Routes>
+        <Route path="/read/chapter/:chapterId" element={<MangaReader />} />
+        <Route path="/read/book/:bookId" element={<BookReader />} />
+        <Route path="/read/pdf/:bookId" element={<PdfReader />} />
+        <Route element={<Layout />}>
+          <Route index element={<LibraryPage />} />
+          <Route path="/series/:id" element={<SeriesPage />} />
+          <Route path="/books/:id" element={<BookPage />} />
+          <Route path="/browse" element={<BrowsePage />} />
+          <Route path="/downloads" element={<DownloadsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+}

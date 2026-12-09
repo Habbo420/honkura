@@ -1,8 +1,18 @@
 # Honkura server image. Works with Podman or Docker.
+
+# 1. Build the web app.
+FROM docker.io/library/node:22-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# 2. The server, serving the built web app.
 FROM docker.io/library/python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    HONKURA_DATA_DIR=/data HONKURA_DB_DIR=/db
+    HONKURA_DATA_DIR=/data HONKURA_DB_DIR=/db HONKURA_FRONTEND_DIR=/app/web
 
 # unar unpacks CBR (RAR) comic files.
 # WITH_CALIBRE=true also installs Calibre (about 500 MB more) for the best PDF -> EPUB conversion.
@@ -15,6 +25,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY backend/ /app/backend/
+COPY --from=web /web/dist /app/web/
 RUN pip install --no-cache-dir /app/backend \
  && useradd --uid 1000 --create-home honkura \
  && mkdir -p /data /db && chown honkura:honkura /data /db
