@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Extension, type SuwayomiSource, type SuwayomiStatus } from "../api";
 import { useAuth } from "../auth";
+import BrowseSwitch from "../components/BrowseSwitch";
 import { Empty, ErrorBox, Icon, Spinner } from "../components/ui";
 
 type Tab = "extensions" | "sources" | "repos";
@@ -16,7 +17,7 @@ export default function ExtensionsPage() {
   if (user?.role !== "admin") return <div className="page"><Empty title="Admins only" /></div>;
   return (
     <div className="page extensions">
-      <Link className="btn ghost back" to="/settings"><Icon name="back" size={18} /> Settings</Link>
+      <BrowseSwitch />
       <h1>Extensions</h1>
       {status.isLoading ? <Spinner /> : !status.data?.reachable ? (
         <div className="warn-box">

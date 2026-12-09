@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, qs, type RemotePage, type RemoteSeries, type SourceInfo, type SourceResults } from "../api";
+import BrowseSwitch from "../components/BrowseSwitch";
 import { Cover, Empty, ErrorBox, Icon, Sentinel, Spinner } from "../components/ui";
 
 type Tab = "popular" | "latest" | "search";
@@ -29,8 +30,9 @@ export default function BrowsePage() {
   if (!enabled.length) {
     return (
       <div className="page">
+        <BrowseSwitch />
         <h1>Browse</h1>
-        <Empty title="No sources turned on">An admin can turn sources on in Settings.</Empty>
+        <Empty title="No sources turned on">An admin can turn sources on in Settings, or add some on the Extensions tab.</Empty>
       </div>
     );
   }
@@ -38,6 +40,7 @@ export default function BrowsePage() {
 
   return (
     <div className="browse">
+      <BrowseSwitch />
       <header className="browse-head">
         <h1>Browse</h1>
         <div className="source-tabs" role="tablist" aria-label="Sources">
