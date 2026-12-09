@@ -93,3 +93,55 @@ def test_calibre_conversion(admin):
     assert "Calibre" in job["message"]
     epub = admin.get(f"{API}/books/{book_id}/file/epub")
     assert epub.status_code == 200 and epub.content[:2] == b"PK"
+
+
+def _cover(client, book_id):
+    url = client.get(f"{API}/books/{book_id}").json()["cover_url"]
+    assert url, "book has no cover"
+    r = client.get(url)
+    assert r.status_code == 200 and r.content[:2] == b"\xff\xd8"
+    return url, r.content
+
+
+def test_pdf_upload_uses_first_page_as_cover(admin):
+    import io
+
+    from PIL import Image
+    book_id = _pdf_book(admin)
+    _, data = _cover(admin, book_id)
+    with Image.open(io.BytesIO(data)) as img:
+        w, h = img.size
+        assert h > w  # a portrait page, drawn from the PDF
+        assert img.convert("L").getextrema()[1] > 200  # mostly white paper, not a blank
+
+
+def test_broken_pdf_still_uploads_without_cover(admin):
+    [res] = upload(admin, ("Broken.pdf", b"%PDF-1.4\nnot really a pdf"))
+    assert res["status"] == "imported", res
+    assert admin.get(f"{API}/books/{res['book_id']}").json()["cover_url"] is None
+
+
+@pytest.mark.skipif(calibre_path() is None, reason="Calibre not installed")
+def test_calibre_keeps_first_page_cover(admin):
+    book_id = _pdf_book(admin)
+    before = _cover(admin, book_id)
+    job = wait_for(admin, admin.post(f"{API}/books/{book_id}/convert", json={"engine": "calibre"}).json()["id"])
+    assert job["state"] == "done", job
+    assert _cover(admin, book_id) == before  # not replaced by Calibre's title card
+
+
+def test_pdf_covers_command(admin, settings, monkeypatch):
+    from honkura import cli, config
+    from honkura.db import Database
+    from honkura.models import Book
+
+    book_id = _pdf_book(admin)
+    db = Database(settings)
+    with db.SessionLocal() as s:  # like a PDF uploaded before covers were drawn
+        s.get(Book, book_id).cover_path = None
+        s.commit()
+    assert admin.get(f"{API}/books/{book_id}").json()["cover_url"] is None
+
+    monkeypatch.setattr(config, "get_settings", lambda: settings)
+    assert cli.main(["pdf-covers"]) == 0
+    _cover(admin, book_id)

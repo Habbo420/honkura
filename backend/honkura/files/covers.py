@@ -26,3 +26,30 @@ def save_cover(data: bytes, target: Path) -> bool:
             return True
     except (OSError, ValueError, Image.DecompressionBombError):
         return False
+
+
+def pdf_cover(path: Path) -> bytes | None:
+    """Draw the first page of a PDF as a JPEG, for use as its cover. None if that fails."""
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:  # pragma: no cover
+        return None
+    try:
+        pdf = pdfium.PdfDocument(str(path))
+        try:
+            if len(pdf) == 0:
+                return None
+            page = pdf[0]
+            width, height = page.get_size()
+            if width <= 0 or height <= 0:
+                return None
+            # Big enough for MAX_SIZE, but never a huge bitmap for odd page sizes.
+            scale = min(MAX_SIZE[0] / width, MAX_SIZE[1] / height, 4.0)
+            img = page.render(scale=max(scale, 0.1)).to_pil()
+            buf = io.BytesIO()
+            img.convert("RGB").save(buf, "JPEG", quality=90)
+            return buf.getvalue()
+        finally:
+            pdf.close()
+    except Exception:  # a broken PDF should not stop the upload
+        return None

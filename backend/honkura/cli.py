@@ -1,4 +1,4 @@
-"""Command line: `honkura serve` and `honkura reset-password NAME`."""
+"""Command line: `honkura serve`, `honkura reset-password NAME` and `honkura pdf-covers`."""
 
 import argparse
 import getpass
@@ -14,6 +14,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("serve", help="run the server (the default)")
     reset = sub.add_parser("reset-password", help="set a new password for an account (for a lost admin password)")
     reset.add_argument("username")
+    sub.add_parser("pdf-covers", help="use the first page as the cover for PDF books that have none, "
+                                      "or only Calibre's plain title card")
     args = parser.parse_args(argv)
 
     from .config import get_settings
@@ -23,6 +25,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "reset-password":
         return _reset_password(settings, args.username)
+    if args.cmd == "pdf-covers":
+        return _pdf_covers(settings)
 
     import uvicorn
     from .main import create_app
@@ -53,6 +57,34 @@ def _reset_password(settings, username: str) -> int:
         security.delete_user_sessions(s, user.id)
         s.commit()
     print(f"Password changed for {username}.")
+    return 0
+
+
+def _pdf_covers(settings) -> int:
+    from datetime import UTC, datetime
+
+    from .convert import _cover_from_pdf
+    from .db import Database, run_migrations
+    from .models import Book, BookFile, Job
+    from .storage import data_path, ensure_layout
+
+    ensure_layout(settings)
+    db = Database(settings)
+    run_migrations(db.engine)
+    fixed = 0
+    with db.SessionLocal() as s:
+        converted = set(s.scalars(select(Job.book_id).where(Job.kind == "convert", Job.state == "done")))
+        for pdf in s.scalars(select(BookFile).where(BookFile.format == "pdf")).all():
+            book = s.get(Book, pdf.book_id)
+            # Books whose EPUB came from our own conversion got Calibre's title card as a cover.
+            if book.cover_path and book.id not in converted:
+                continue
+            if _cover_from_pdf(settings, book, data_path(settings, pdf.file_path)):
+                book.updated_at = datetime.now(UTC)  # new cover link, so browsers fetch it again
+                fixed += 1
+                print(f"Cover updated: {book.title}")
+        s.commit()
+    print(f"{fixed} cover(s) updated.")
     return 0
 
 

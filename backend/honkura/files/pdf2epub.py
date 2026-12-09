@@ -73,6 +73,8 @@ def _calibre(src: Path, dst: Path, meta: Meta, progress: ProgressFn) -> None:
         cmd += ["--language", meta.language]
     if meta.cover and meta.cover.is_file():
         cmd += ["--cover", str(meta.cover)]
+    else:
+        cmd += ["--no-default-epub-cover"]  # otherwise Calibre draws a plain title card
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
     progress(1, "Converting with Calibre")
     try:

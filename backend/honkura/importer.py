@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from .config import Settings
 from .files.comics import ComicError, comicinfo_xml, read_comic, write_cbz
-from .files.covers import save_cover
+from .files.covers import pdf_cover, save_cover
 from .files.epub import BookInfo, EpubError, read_epub
 from .files.naming import chapter_filename, format_number, guess_chapter, safe_name
 from .models import Book, BookFile, Chapter, LibraryEntry, Series, User, utcnow
@@ -216,7 +216,7 @@ def _import_book(db, settings, staged, original_name, user, fmt: str) -> ImportR
         with open(staged, "rb") as f:
             if not f.read(1024).lstrip().startswith(b"%PDF"):
                 raise ImportError_("This is not a PDF file.")
-        info = BookInfo()
+        info = BookInfo(cover=pdf_cover(staged))
 
     name_title, name_authors = _title_author_from_name(original_name)
     title = info.title or name_title
