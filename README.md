@@ -3,7 +3,7 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.11, Phase 4 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+**Status: 0.0.12, Phase 4 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
 and account management. Online sources: MangaDex (official API) built in, plus Mihon-style extensions
 through Suwayomi-Server. Browse, search every source at once, download chapters for offline reading,
@@ -80,7 +80,7 @@ Prowlarr (`http://localhost:9696`).
    `podman compose logs qbittorrent`. Set your own under **Options → Web UI**.
 3. Honkura **Settings → Torrents**: enter the API key and qBittorrent's password, then **Test connection**.
 4. **Users**: tick "Use torrents" for the people who may search (admins always can).
-5. **Browse → Torrents**: search, press **Download**. Progress is on the **Downloads** page. When it is done the
+5. **Browse → Torrents**: search and press **Download**, or paste a magnet link / drop a `.torrent` file into the box at the top. Progress is on the **Downloads** page. When it is done the
    book is matched with Open Library and added to the library. Files it can't identify wait in the
    **Import inbox** (top of Downloads): choose the right book, type the title, or discard.
 

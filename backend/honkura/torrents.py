@@ -394,7 +394,14 @@ async def _watch(qconf: dict, h: str, job: Job, ctx: JobContext) -> list[Path]:
                 skipped = True
                 if qconf.get("only_book_files", True):
                     files = await q.files(h)
-                    if any(Path(f["name"]).suffix.lower() in IMPORT_EXTS for f in files):
+                    if not any(Path(f["name"]).suffix.lower() in IMPORT_EXTS for f in files):
+                        try:
+                            await q.pause(h)  # nothing Honkura can import: do not waste the download
+                        except TorrentError:
+                            pass
+                        raise TorrentError("This torrent has no EPUB, PDF, CBZ or CBR files, so Honkura can't import it. "
+                                           "It is paused in qBittorrent; remove it there if you don't want it.")
+                    else:
                         await q.skip_files(h, [f.get("index", i) for i, f in enumerate(files)
                                                if Path(f["name"]).suffix.lower() not in IMPORT_EXTS])
                         continue  # progress changes once files are skipped

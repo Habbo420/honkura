@@ -2,7 +2,9 @@
 
 import asyncio
 
-from fastapi import APIRouter, Depends, Query, Request
+from urllib.parse import parse_qs, unquote_plus
+
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session as DbSession
 
@@ -105,3 +107,49 @@ async def send(body: SendIn, request: Request, user: User = Depends(require_perm
     db.commit()
     request.app.state.jobs.submit(job.id)
     return SendOut(job_id=job.id)
+
+
+def _start(db: DbSession, request: Request, user: User, h: str, label: str, size: int = 0, indexer: str = "") -> int:
+    job = Job(user_id=user.id, kind="torrent", message="Sent to qBittorrent",
+              params={"hash": h, "label": label, "size": size, "indexer": indexer})
+    db.add(job)
+    db.commit()
+    request.app.state.jobs.submit(job.id)
+    return job.id
+
+
+class MagnetIn(BaseModel):
+    magnet: str
+
+
+@router.post("/torrents/magnet", response_model=SendOut, status_code=201)
+async def send_magnet(body: MagnetIn, request: Request, user: User = Depends(require_permission("can_torrent")),
+                      db: DbSession = Depends(get_db), settings: Settings = Depends(get_settings)):
+    """Paste a magnet link: no search needed."""
+    link = body.magnet.strip()
+    if not link.startswith("magnet:?") or len(link) > 8000:
+        raise ApiError(422, "invalid_input", "That is not a magnet link. It starts with magnet:?xt=")
+    try:
+        expected = torrents.magnet_hash(link)
+        h = await torrents.QBittorrent(request.app.state.http, torrents.qbit_settings(db, settings)).add("magnet", link)
+    except torrents.TorrentError as e:
+        raise _fail(e) from e
+    names = parse_qs(link[len("magnet:?"):]).get("dn")
+    return SendOut(job_id=_start(db, request, user, h or expected, unquote_plus(names[0]) if names else f"Magnet {expected[:8]}"))
+
+
+@router.post("/torrents/file", response_model=SendOut, status_code=201)
+async def send_torrent_file(request: Request, file: UploadFile = File(...),
+                            user: User = Depends(require_permission("can_torrent")),
+                            db: DbSession = Depends(get_db), settings: Settings = Depends(get_settings)):
+    """Drop a .torrent file."""
+    data = await file.read(5_000_001)
+    if len(data) > 5_000_000 or not data.startswith(b"d"):
+        raise ApiError(422, "invalid_input", "That is not a .torrent file.")
+    try:
+        torrents.info_hash(data)
+        h = await torrents.QBittorrent(request.app.state.http, torrents.qbit_settings(db, settings)).add("file", data)
+    except (torrents.TorrentError, ValueError) as e:
+        raise _fail(e if isinstance(e, torrents.TorrentError) else torrents.TorrentError("That is not a .torrent file.")) from e
+    name = (file.filename or "torrent").removesuffix(".torrent")
+    return SendOut(job_id=_start(db, request, user, h, name, size=len(data)))

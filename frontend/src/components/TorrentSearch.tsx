@@ -21,6 +21,41 @@ export default function TorrentSearch() {
     staleTime: 5 * 60_000,
     retry: false,
   });
+  const [link, setLink] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  async function addMagnet(magnet: string) {
+    setError(null);
+    setNote(null);
+    try {
+      await api("/torrents/magnet", { body: { magnet: magnet.trim() } });
+      setLink("");
+      setNote("Sent to qBittorrent. Follow it on the Downloads page.");
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+    } catch (e) { setError(e); }
+  }
+  async function addFile(file: File) {
+    setError(null);
+    setNote(null);
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      await api("/torrents/file", { form });
+      setNote(`${file.name} sent to qBittorrent. Follow it on the Downloads page.`);
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+    } catch (e) { setError(e); }
+  }
+  function drop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    const file = Array.from(e.dataTransfer.files).find((f) => f.name.endsWith(".torrent"));
+    if (file) return addFile(file);
+    const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+    if (text.trim().startsWith("magnet:")) return addMagnet(text.split("\n")[0]);
+    setError(new Error("Drop a magnet link or a .torrent file here."));
+  }
+
   const send = useMutation({
     mutationFn: (r: Release) => api("/torrents", { body: { token: r.token } }),
     onSuccess: (_d, r) => { setSent((s) => ({ ...s, [r.token]: true })); qc.invalidateQueries({ queryKey: ["jobs"] }); },
@@ -29,6 +64,19 @@ export default function TorrentSearch() {
 
   return (
     <>
+      <div className={`dropzone${dragging ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)} onDrop={drop}>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); if (link.trim()) addMagnet(link); }}>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a magnet link, or drop one or a .torrent file here"
+            aria-label="Magnet link" />
+          <button className="btn small primary" disabled={!link.trim()}>Download</button>
+          <label className="btn small">Choose .torrent
+            <input type="file" accept=".torrent,application/x-bittorrent" hidden
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) addFile(f); e.target.value = ""; }} />
+          </label>
+        </form>
+        {note && <p className="ok small">{note} <Link to="/downloads">Open Downloads</Link></p>}
+      </div>
       <div className="toolbar">
         <form className="search" onSubmit={(e) => { e.preventDefault(); setQ(input.trim()); }}>
           <Icon name="search" size={18} />
@@ -40,6 +88,7 @@ export default function TorrentSearch() {
         </select>
       </div>
       <ErrorBox error={res.error ?? error} />
+
       {res.isFetching ? <Spinner /> : !q ? (
         <Empty title="Find a book on your indexers">Pick a result and Honkura downloads it, reads its details and adds it to
           your library. Files it can't identify wait in the Import inbox on the Downloads page.</Empty>

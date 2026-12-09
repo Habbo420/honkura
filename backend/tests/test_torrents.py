@@ -52,6 +52,8 @@ class Fake:
             if path == "/api/v2/torrents/files":
                 return httpx.Response(200, json=[{"name": self.name, "index": 0, "priority": 1},
                                                  {"name": "cover.jpg", "index": 1, "priority": 1}])
+            if path == "/api/v2/torrents/stop":
+                return httpx.Response(200)
             if path == "/api/v2/torrents/filePrio":
                 self.skipped.append(request.content)
                 return httpx.Response(200)
@@ -154,3 +156,30 @@ def test_inbox_discard_and_privacy(admin, fake, make_user):
     assert friend.delete(f"{API}/import/inbox/{item['id']}").status_code == 404
     assert admin.delete(f"{API}/import/inbox/{item['id']}").status_code == 204
     assert admin.get(f"{API}/import/inbox").json() == []
+
+
+def test_magnet_paste_downloads_and_imports(admin, fake):
+    (fake.folder / "book.epub").write_bytes(samples.epub(title="Some Book", authors=("Ada Writer",)))
+    assert admin.post(f"{API}/torrents/magnet", json={"magnet": "https://example.com"}).status_code == 422
+    r = admin.post(f"{API}/torrents/magnet", json={"magnet": f"magnet:?xt=urn:btih:{HASH}&dn=Some+Book+Ada+Writer"})
+    assert r.status_code == 201, r.text
+    job = wait_job(admin)
+    assert job["state"] == "done" and job["label"] == "Some Book Ada Writer", job
+    assert [t["title"] for t in admin.get(f"{API}/library/titles").json()] == ["Some Book"]
+
+
+def test_torrent_file_drop(admin, fake):
+    (fake.folder / "book.epub").write_bytes(samples.epub(title="Some Book", authors=("Ada Writer",)))
+    bad = admin.post(f"{API}/torrents/file", files={"file": ("x.torrent", b"nope")})
+    assert bad.status_code == 422
+    r = admin.post(f"{API}/torrents/file", files={"file": ("Some Book.torrent", TORRENT)})
+    assert r.status_code == 201, r.text
+    assert wait_job(admin)["state"] == "done"
+
+
+def test_torrent_without_book_files_stops_early(admin, fake):
+    fake.name = "movie.mkv"
+    r = admin.post(f"{API}/torrents/magnet", json={"magnet": f"magnet:?xt=urn:btih:{HASH}"})
+    assert r.status_code == 201
+    job = wait_job(admin)
+    assert job["state"] == "failed" and "no EPUB" in job["error"]

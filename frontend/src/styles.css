@@ -383,3 +383,7 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
 .inbox { margin-bottom: 1.5rem; }
 .inbox .row { flex-wrap: wrap; margin-top: .5rem; }
 .inbox .row input { flex: 1 1 10rem; min-width: 0; }
+.dropzone { border: 2px dashed var(--line); border-radius: 10px; padding: .75rem; margin-bottom: 1rem; }
+.dropzone.over { border-color: var(--accent, #3b5bdb); background: rgba(59, 91, 219, .08); }
+.dropzone .row { flex-wrap: wrap; }
+.dropzone input:not([type=file]) { flex: 1 1 14rem; min-width: 0; }
