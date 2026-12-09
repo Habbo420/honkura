@@ -8,6 +8,7 @@ import LibraryPage from "./pages/Library";
 import SeriesPage from "./pages/SeriesPage";
 import BookPage from "./pages/BookPage";
 import BrowsePage from "./pages/Browse";
+import SourceSeriesPage from "./pages/SourceSeries";
 import DownloadsPage from "./pages/Downloads";
 import SettingsPage from "./pages/Settings";
 
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/series/:id" element={<SeriesPage />} />
           <Route path="/books/:id" element={<BookPage />} />
           <Route path="/browse" element={<BrowsePage />} />
+          <Route path="/browse/:sourceId/series" element={<SourceSeriesPage />} />
           <Route path="/downloads" element={<DownloadsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

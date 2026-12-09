@@ -16,7 +16,7 @@ from ..config import Settings
 from ..deps import current_user, get_db, get_settings, require_admin
 from ..errors import ApiError, not_found
 from ..files.comics import MEDIA_TYPES, list_pages
-from ..models import Chapter, ChapterRead, LibraryEntry, Progress, Series, User
+from ..models import Chapter, ChapterRead, ChapterSource, Job, LibraryEntry, Progress, Series, SeriesSource, Source, User
 from ..schemas import ChapterDetail, ChapterOut, PageList, ReadMarkIn, SeriesOut, SeriesUpdateIn
 from ..storage import data_path
 
@@ -49,6 +49,9 @@ def series_out(db: DbSession, series: Series, user: User) -> SeriesOut:
         summary=series.summary, status=series.status, language=series.language, tags=series.tags or [],
         cover_url=catalog.cover_url("series", series), chapter_count=total, unread_count=max(0, total - read),
         in_library=entry is not None, follow_new_chapters=bool(entry and entry.follow_new_chapters),
+        sources=[{"source_id": sid, "name": name, "remote_id": rid} for sid, name, rid in db.execute(
+            select(Source.id, Source.name, SeriesSource.remote_id).join(Source, Source.id == SeriesSource.source_id)
+            .where(SeriesSource.series_id == series.id).order_by(SeriesSource.priority)).all()],
         created_at=series.created_at, updated_at=series.updated_at,
     )
 
@@ -65,10 +68,24 @@ def _chapter_rows(db: DbSession, user: User, chapters: list[Chapter]) -> list[Ch
     ).all():
         if chapter_id not in last_page or updated > last_page[chapter_id][1]:
             last_page[chapter_id] = (page, updated)
+    groups: dict[int, str | None] = {}
+    for chapter_id, group in db.execute(select(ChapterSource.chapter_id, ChapterSource.group_name)
+                                        .where(ChapterSource.chapter_id.in_(ids))).all():
+        groups.setdefault(chapter_id, group)
+    states: dict[int, str] = {}
+    series_ids = {c.series_id for c in chapters}
+    for chapter_id, state in db.execute(
+        select(Job.params["chapter_id"].as_integer(), Job.state)
+        .where(Job.kind == "download", Job.series_id.in_(series_ids)).order_by(Job.id)
+    ).all():
+        states[chapter_id] = state  # newest job wins
     return [ChapterOut(
         id=c.id, series_id=c.series_id, number=c.number, title=c.title, language=c.language,
         page_count=c.page_count, size=c.size, downloaded=c.file_path is not None,
         downloaded_at=c.downloaded_at, read=c.id in read, last_page=last_page.get(c.id, (None,))[0],
+        downloadable=c.id in groups, group=groups.get(c.id),
+        download_state=(states.get(c.id) if not c.file_path and states.get(c.id) in
+                        ("queued", "running", "paused", "failed") else None),
     ) for c in chapters]
 
 

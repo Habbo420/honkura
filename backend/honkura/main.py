@@ -13,7 +13,10 @@ from .api import api_router
 from .config import Settings, get_settings
 from .convert import convert_handler
 from .db import Database, run_migrations
+from .downloader import download_handler
 from .jobs import JobRunner
+from .sources.base import new_client
+from .sources.registry import ensure_default_sources
 from .storage import clean_tmp, ensure_layout
 
 log = logging.getLogger("honkura")
@@ -36,13 +39,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db = Database(settings)
         run_migrations(db.engine)
         app.state.db = db
+        with db.SessionLocal() as s:
+            ensure_default_sources(s)
+        app.state.http = new_client()
         jobs = JobRunner(settings, db.SessionLocal)
-        jobs.register("convert", convert_handler)
+        jobs.register("convert", convert_handler, workers=1)
+        jobs.register("download", download_handler, workers=2)
         jobs.resume()
         app.state.jobs = jobs
         log.info("Honkura %s ready, data in %s", __version__, settings.data_dir.resolve())
         yield
         jobs.shutdown()
+        await app.state.http.aclose()
         db.engine.dispose()
 
     app = FastAPI(title="Honkura", version=__version__, lifespan=lifespan,

@@ -7,13 +7,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from ..deps import Paging, current_user, get_db, paging, require_permission
 from ..errors import ApiError, not_found
 from ..files.pdf2epub import calibre_path
-from ..models import Book, BookFile, Job, User
+from ..models import Book, BookFile, Job, User, utcnow
 from ..schemas import Page
 
 router = APIRouter(tags=["jobs and conversion"])
@@ -22,7 +22,8 @@ router = APIRouter(tags=["jobs and conversion"])
 class JobOut(BaseModel):
     id: int
     kind: str
-    state: Literal["queued", "running", "done", "failed", "cancelled"]
+    label: str | None
+    state: Literal["queued", "running", "paused", "done", "failed", "cancelled"]
     book_id: int | None
     series_id: int | None
     progress: float
@@ -44,7 +45,7 @@ class Engines(BaseModel):
 
 
 def _out(job: Job) -> JobOut:
-    return JobOut(id=job.id, kind=job.kind, state=job.state, book_id=job.book_id, series_id=job.series_id,
+    return JobOut(id=job.id, kind=job.kind, label=(job.params or {}).get("label"), state=job.state, book_id=job.book_id, series_id=job.series_id,
                   progress=job.progress, message=job.message, error=job.error, created_at=job.created_at,
                   finished_at=job.finished_at)
 
@@ -93,7 +94,7 @@ def convert_book(book_id: int, body: ConvertIn, request: Request, response: Resp
 
 
 @router.get("/jobs", response_model=Page[JobOut])
-def list_jobs(state: str | None = None, p: Paging = Depends(paging), user: User = Depends(current_user),
+def list_jobs(state: str | None = None, kind: str | None = None, p: Paging = Depends(paging), user: User = Depends(current_user),
               db: DbSession = Depends(get_db)):
     """Your jobs, newest first. Admins see everyone's."""
     q = select(Job)
@@ -101,6 +102,8 @@ def list_jobs(state: str | None = None, p: Paging = Depends(paging), user: User 
         q = q.where(Job.user_id == user.id)
     if state:
         q = q.where(Job.state == state)
+    if kind:
+        q = q.where(Job.kind == kind)
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     jobs = db.scalars(q.order_by(Job.id.desc()).offset(p.offset).limit(p.page_size)).all()
     return Page(items=[_out(j) for j in jobs], page=p.page, page_size=p.page_size, total=total)
@@ -112,3 +115,63 @@ def get_job(job_id: int, user: User = Depends(current_user), db: DbSession = Dep
     if job is None or (job.user_id != user.id and not user.is_admin):
         raise not_found("job")
     return _out(job)
+
+
+def _own_job(db: DbSession, user: User, job_id: int) -> Job:
+    job = db.get(Job, job_id)
+    if job is None or (job.user_id != user.id and not user.is_admin):
+        raise not_found("job")
+    return job
+
+
+def _change(db: DbSession, job: Job, allowed: tuple[str, ...], new_state: str, message: str) -> None:
+    if job.state not in allowed:
+        raise ApiError(409, "bad_state", f"A {job.state} job can't be {message.lower()}.")
+    job.state = new_state
+    job.message = message
+    if new_state in ("cancelled",):
+        job.finished_at = utcnow()
+    db.commit()
+
+
+@router.post("/jobs/{job_id}/pause", response_model=JobOut)
+def pause_job(job_id: int, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    job = _own_job(db, user, job_id)
+    _change(db, job, ("queued", "running"), "paused", "Paused")
+    return _out(job)
+
+
+@router.post("/jobs/{job_id}/resume", response_model=JobOut)
+def resume_job(job_id: int, request: Request, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    job = _own_job(db, user, job_id)
+    _change(db, job, ("paused",), "queued", "Waiting to start")
+    request.app.state.jobs.submit(job.id)
+    return _out(job)
+
+
+@router.post("/jobs/{job_id}/retry", response_model=JobOut)
+def retry_job(job_id: int, request: Request, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    job = _own_job(db, user, job_id)
+    _change(db, job, ("failed", "cancelled"), "queued", "Waiting to start")
+    job.error = None
+    job.finished_at = None
+    db.commit()
+    request.app.state.jobs.submit(job.id)
+    return _out(job)
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=JobOut)
+def cancel_job(job_id: int, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    job = _own_job(db, user, job_id)
+    _change(db, job, ("queued", "running", "paused"), "cancelled", "Cancelled")
+    return _out(job)
+
+
+@router.delete("/jobs/finished", status_code=204)
+def clear_finished(user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    """Remove your finished, failed and cancelled jobs from the list."""
+    q = delete(Job).where(Job.state.in_(("done", "failed", "cancelled")))
+    if not user.is_admin:
+        q = q.where(Job.user_id == user.id)
+    db.execute(q)
+    db.commit()

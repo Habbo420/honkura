@@ -92,9 +92,13 @@ export type Series = {
   unread_count: number;
   in_library: boolean;
   follow_new_chapters: boolean;
+  sources: { source_id: number; name: string; remote_id: string }[];
 };
 
 export type Chapter = {
+  downloadable: boolean;
+  download_state: "queued" | "running" | "paused" | "failed" | null;
+  group: string | null;
   id: number;
   series_id: number;
   number: number;
@@ -131,7 +135,8 @@ export type Folder = { id: number; parent_id: number | null; name: string; posit
 export type Job = {
   id: number;
   kind: string;
-  state: "queued" | "running" | "done" | "failed" | "cancelled";
+  label: string | null;
+  state: "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
   book_id: number | null;
   series_id: number | null;
   progress: number;
@@ -191,3 +196,56 @@ export function formatSize(bytes: number | null | undefined): string {
   }
   return `${v.toFixed(i ? 1 : 0)} ${units[i]}`;
 }
+
+export type SourceInfo = {
+  id: number;
+  adapter: string;
+  name: string;
+  enabled: boolean;
+  position: number;
+  health: "ok" | "degraded" | "down";
+  last_error: string | null;
+  last_error_at: string | null;
+  last_ok_at: string | null;
+  settings: Record<string, unknown> | null;
+};
+
+export type RemoteSeries = {
+  remote_id: string;
+  title: string;
+  cover_url: string | null;
+  author: string | null;
+  status: string | null;
+  series_id: number | null;
+};
+
+export type RemotePage = { items: RemoteSeries[]; page: number; has_next: boolean };
+
+export type RemoteChapter = {
+  remote_id: string;
+  number: number;
+  title: string | null;
+  language: string;
+  volume: string | null;
+  group: string | null;
+  page_count: number | null;
+  published_at: string | null;
+  chapter_id: number | null;
+  downloaded: boolean;
+};
+
+export type RemoteSeriesDetail = {
+  source_id: number;
+  remote_id: string;
+  title: string;
+  alt_titles: string[];
+  author: string | null;
+  summary: string | null;
+  status: string | null;
+  tags: string[];
+  cover_url: string | null;
+  url: string | null;
+  series_id: number | null;
+  in_library: boolean;
+  chapters: RemoteChapter[];
+};

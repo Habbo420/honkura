@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, deviceName, type Page, type User } from "../api";
+import { api, deviceName, type Page, type SourceInfo, type User } from "../api";
 import { useAuth } from "../auth";
 import { ErrorBox, Icon, Modal, Spinner } from "../components/ui";
 
@@ -17,6 +17,7 @@ export default function SettingsPage() {
         <button className="btn" onClick={logout}>Log out</button>
       </section>
       {user?.role === "admin" && <UsersAdmin me={user} />}
+      {user?.role === "admin" && <SourcesAdmin />}
       <section className="card">
         <h2>About</h2>
         <p className="muted">Honkura · <a href="/api/docs" target="_blank" rel="noreferrer">API documentation</a></p>
@@ -179,5 +180,100 @@ function CreateUser({ onClose }: { onClose: () => void }) {
         </div>
       </form>
     </Modal>
+  );
+}
+
+const RATINGS = ["safe", "suggestive", "erotica", "pornographic"];
+
+/** Admin: turn sources on and off, order them, see their health, change their settings (B5). */
+function SourcesAdmin() {
+  const qc = useQueryClient();
+  const sources = useQuery({ queryKey: ["sources"], queryFn: () => api<SourceInfo[]>("/sources") });
+  const [error, setError] = useState<unknown>(null);
+  const [checking, setChecking] = useState<number | null>(null);
+
+  async function patch(s: SourceInfo, body: Record<string, unknown>) {
+    setError(null);
+    try {
+      await api(`/sources/${s.id}`, { method: "PATCH", body });
+      qc.invalidateQueries({ queryKey: ["sources"] });
+    } catch (e) {
+      setError(e);
+    }
+  }
+  async function move(index: number, delta: number) {
+    const list = [...(sources.data ?? [])];
+    const [item] = list.splice(index, 1);
+    list.splice(index + delta, 0, item);
+    for (const [i, s] of list.entries()) if (s.position !== i) await patch(s, { position: i });
+  }
+  async function check(s: SourceInfo) {
+    setChecking(s.id);
+    try {
+      await api(`/sources/${s.id}/check`, { method: "POST" });
+      qc.invalidateQueries({ queryKey: ["sources"] });
+    } finally {
+      setChecking(null);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Sources</h2>
+      <p className="muted small">Where Browse finds manga. Honkura only ships with MangaDex's official API. You are responsible for any source you add.</p>
+      <ErrorBox error={error} />
+      {sources.isLoading ? <Spinner /> : (
+        <ul className="source-admin">
+          {sources.data?.map((s, i) => {
+            const st = (s.settings ?? {}) as { languages?: string[]; content_ratings?: string[]; data_saver?: boolean };
+            return (
+              <li key={s.id}>
+                <div className="row">
+                  <span className={`health-dot ${s.health}`} />
+                  <strong>{s.name}</strong>
+                  <span className="muted small">{s.health === "ok" ? "Working" : s.health === "degraded" ? "Having trouble" : "Down"}</span>
+                  <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={(e) => patch(s, { enabled: e.target.checked })} /> On</label>
+                  <button className="icon-btn small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
+                  <button className="icon-btn small" disabled={i === (sources.data?.length ?? 0) - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
+                  <button className="btn ghost small" disabled={checking === s.id} onClick={() => check(s)}>{checking === s.id ? "Testing…" : "Test now"}</button>
+                </div>
+                {s.last_error && s.health !== "ok" && <p className="error-text small">Last error: {s.last_error}</p>}
+                {st.languages && (
+                  <form className="inline-form" onSubmit={(e) => {
+                    e.preventDefault();
+                    const v = (new FormData(e.currentTarget).get("languages") as string).split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+                    patch(s, { settings: { languages: v.length ? v : ["en"] } });
+                  }}>
+                    <label>Chapter languages <span className="muted small">(codes like en, es-la, fr; comma separated)</span>
+                      <input name="languages" defaultValue={st.languages.join(", ")} />
+                    </label>
+                    <button className="btn small">Save</button>
+                  </form>
+                )}
+                {st.content_ratings && (
+                  <div className="row">
+                    <span className="small">Content:</span>
+                    {RATINGS.map((r) => (
+                      <label key={r} className="toggle small">
+                        <input type="checkbox" checked={st.content_ratings!.includes(r)} onChange={(e) => {
+                          const next = e.target.checked ? [...st.content_ratings!, r] : st.content_ratings!.filter((x) => x !== r);
+                          patch(s, { settings: { content_ratings: next.length ? next : ["safe"] } });
+                        }} /> {r}
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {st.data_saver !== undefined && (
+                  <label className="toggle small">
+                    <input type="checkbox" checked={!!st.data_saver} onChange={(e) => patch(s, { settings: { data_saver: e.target.checked } })} />
+                    Data saver (smaller, lower quality images)
+                  </label>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

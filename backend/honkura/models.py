@@ -276,5 +276,58 @@ class Job(Base):
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     __table_args__ = (
-        CheckConstraint("state IN ('queued', 'running', 'done', 'failed', 'cancelled')", name="ck_job_state"),
+        CheckConstraint("state IN ('queued', 'running', 'paused', 'done', 'failed', 'cancelled')", name="ck_job_state"),
     )
+
+
+# ---------- sources (phase 2) ----------
+
+
+class Source(Base):
+    """An installed manga source, reached through an adapter (MangaDex, later Suwayomi and plugins)."""
+
+    __tablename__ = "source"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    adapter: Mapped[str] = mapped_column(String(64))  # which adapter class, e.g. "mangadex"
+    name: Mapped[str] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    health: Mapped[str] = mapped_column(String(16), default="ok")  # ok, degraded, down
+    fail_count: Mapped[int] = mapped_column(Integer, default=0)  # failures in a row
+    last_error: Mapped[str | None] = mapped_column(String(1000))
+    last_ok_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SeriesSource(Base):
+    """Where a series can be fetched from. A series can have several (fallbacks)."""
+
+    __tablename__ = "series_source"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    series_id: Mapped[int] = mapped_column(ForeignKey("series.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("source.id", ondelete="CASCADE"))
+    remote_id: Mapped[str] = mapped_column(String(500))
+    priority: Mapped[int] = mapped_column(Integer, default=0)
+    last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    __table_args__ = (UniqueConstraint("source_id", "remote_id", name="uq_series_source_remote"),)
+
+
+class ChapterSource(Base):
+    """Where a chapter can be downloaded from."""
+
+    __tablename__ = "chapter_source"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chapter_id: Mapped[int] = mapped_column(ForeignKey("chapter.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("source.id", ondelete="CASCADE"))
+    remote_id: Mapped[str] = mapped_column(String(500))
+    group_name: Mapped[str | None] = mapped_column(String(500))
+    page_count: Mapped[int | None] = mapped_column(Integer)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    __table_args__ = (UniqueConstraint("source_id", "remote_id", name="uq_chapter_source_remote"),)

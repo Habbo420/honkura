@@ -326,3 +326,23 @@ table.users tr.disabled td:first-child { text-decoration: line-through; color: v
 .pdf-pages { display: grid; justify-items: center; gap: 10px; padding: 10px 0 40px; }
 .pdf-page { background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 40%); }
 .pdf-page canvas { display: block; }
+
+/* ---------- browse and downloads (phase 2) ---------- */
+.browse-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .6rem; }
+.browse-head h1 { margin: 0; }
+.source-tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
+.source-tabs button { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: .35rem .9rem; cursor: pointer; min-height: 38px; }
+.source-tabs button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.health-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); display: inline-block; flex: none; }
+.health-dot.degraded { background: var(--warn); }
+.health-dot.down { background: var(--danger); }
+.warn-box { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--text); border-left: 4px solid var(--warn); padding: .6rem .8rem; border-radius: 8px; margin: .5rem 0 .8rem; }
+.browse .toolbar { margin-bottom: 1rem; }
+.on-server { position: absolute; top: 6px; right: 6px; background: var(--ok); color: #fff; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .8rem; }
+.chapters .pick { margin: 0 .3rem 0 .4rem; }
+.section-title { font-size: .95rem; color: var(--muted); margin: 1.2rem 0 .5rem; }
+.job-time { margin-left: auto; }
+.source-admin { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; }
+.source-admin li { border: 1px solid var(--line); border-radius: 10px; padding: .7rem; display: grid; gap: .5rem; }
+.source-admin p { margin: 0; }
+label.toggle.small { min-height: 32px; font-size: .85rem; }

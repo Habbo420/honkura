@@ -160,6 +160,9 @@ class ChapterOut(BaseModel):
     downloaded_at: datetime | None
     read: bool
     last_page: int | None = None  # where this user stopped in this chapter
+    downloadable: bool = False  # a source has it
+    download_state: str | None = None  # queued, running, paused or failed (latest download job)
+    group: str | None = None  # who translated it
 
 
 class ChapterDetail(ChapterOut):
@@ -182,6 +185,7 @@ class SeriesOut(BaseModel):
     unread_count: int
     in_library: bool
     follow_new_chapters: bool
+    sources: list[dict] = []  # [{source_id, name, remote_id}]
     created_at: datetime
     updated_at: datetime
 
