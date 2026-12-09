@@ -371,6 +371,7 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
 .check-line { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .stack { display: flex; flex-direction: column; gap: .6rem; max-width: 32rem; }
 .stack label { display: flex; flex-direction: column; gap: .25rem; }
-.browse-switch { margin-bottom: .8rem; width: fit-content; }
-.browse-switch a { padding: .4rem 1rem; border-radius: 8px; text-decoration: none; color: inherit; }
-.browse-switch a.on { background: var(--surface); font-weight: 600; box-shadow: var(--shadow); }
+@media (max-width: 560px) {
+  .ext-list li { flex-wrap: wrap; }
+  .ext-list li > .row { margin-left: calc(40px + .75rem); }
+}

@@ -37,8 +37,9 @@ export default function App() {
           <Route path="/browse/:sourceId/series" element={<SourceSeriesPage />} />
           <Route path="/downloads" element={<DownloadsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/browse/extensions" element={<ExtensionsPage />} />
-          <Route path="/settings/extensions" element={<Navigate to="/browse/extensions" replace />} />
+          <Route path="/extensions" element={<ExtensionsPage />} />
+          <Route path="/browse/extensions" element={<Navigate to="/extensions" replace />} />
+          <Route path="/settings/extensions" element={<Navigate to="/extensions" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

@@ -336,7 +336,7 @@ function SuwayomiAdmin() {
             <input name="password" type="password" autoComplete="new-password" /></label>
           <div className="row">
             <button className="btn primary small">Save</button>
-            {status.data?.reachable && <Link className="btn small" to="/browse/extensions">Manage extensions</Link>}
+            {status.data?.reachable && <Link className="btn small" to="/extensions">Manage extensions</Link>}
           </div>
           {saved && <p className="ok small">Saved.</p>}
           <ErrorBox error={error} />
