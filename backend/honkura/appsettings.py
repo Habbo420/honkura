@@ -20,7 +20,8 @@ def defaults(settings: Settings) -> dict:
         "suwayomi": {"url": settings.suwayomi_url, "username": "", "password": ""},
         "prowlarr": {"url": settings.prowlarr_url, "api_key": ""},
         "qbittorrent": {
-            "url": settings.qbittorrent_url, "username": "admin", "password": "",
+            "engine": "transmission",  # or "qbittorrent"
+            "url": settings.qbittorrent_url, "username": "", "password": "",
             "category": "honkura",
             "save_path": settings.torrent_save_path,  # as qBittorrent sees it; empty = qBittorrent's default
             "path_from": "", "path_to": "",  # folder mapping when qBittorrent and Honkura see different paths

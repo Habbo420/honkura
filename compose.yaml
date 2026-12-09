@@ -17,7 +17,7 @@ services:
       HONKURA_SUWAYOMI_URL: http://suwayomi:4567   # starting value; admins can change it in Settings
       # Torrents (optional, see the "torrents" services below). Starting values; change them in Settings.
       HONKURA_PROWLARR_URL: http://prowlarr:9696
-      HONKURA_QBITTORRENT_URL: http://qbittorrent:8080
+      HONKURA_QBITTORRENT_URL: http://transmission:9091   # the torrent client's address (Transmission)
       HONKURA_TORRENT_SAVE_PATH: /data/staging/honkura   # qBittorrent saves here; the app sees the same folder
     volumes:
       - ./data:/data:Z   # books, manga, uploads - back this up
@@ -37,7 +37,7 @@ services:
       - suwayomi:/home/suwayomi/.local/share/Tachidesk
 
   # ---- Searching for books by name (optional): start with   podman compose --profile torrents up -d
-  # Pasting magnet links needs only qBittorrent below, which always starts. Honkura ships with NO indexers. You add the ones you choose in Prowlarr (http://localhost:9696),
+  # Pasting magnet links needs only Transmission below, which always starts. Honkura ships with NO indexers. You add the ones you choose in Prowlarr (http://localhost:9696),
   # and copy its API key into Honkura: Settings -> Torrent downloads. Only use it for books you may legally download.
   prowlarr:
     profiles: ["torrents"]
@@ -50,23 +50,21 @@ services:
     volumes:
       - prowlarr:/config
 
-  # qBittorrent downloads into data/staging, which the app container can also see. Finished files are
-  # linked or copied into the library, so the torrent can keep seeding. First start: the web login
-  # (admin) has a one-time password in `podman compose logs qbittorrent`; set your own in its web page
-  # (http://localhost:8080) under Options -> Web UI, then enter it in Honkura: Settings -> Torrent downloads -> Connection details.
-  qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
+  # Transmission (open source) downloads into data/staging, which the app container can also see.
+  # Finished files are linked or copied into the library, so the torrent can keep seeding.
+  # No account or password is needed; it is only reachable from this machine and from Honkura.
+  transmission:
+    image: lscr.io/linuxserver/transmission:latest
     restart: unless-stopped
     environment:
       TZ: Etc/UTC
-      WEBUI_PORT: "8080"
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9091:9091"
     volumes:
-      - qbittorrent:/config
+      - transmission:/config
       - ./data/staging:/data/staging:Z
 
 volumes:
   suwayomi:
   prowlarr:
-  qbittorrent:
+  transmission:

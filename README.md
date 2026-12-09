@@ -97,24 +97,21 @@ Reading online needs the source to be working, and your reading position and rea
 - **Sources** on a series page: link the same series on another source as a fallback. When a download
   fails, the Downloads page offers "Try from <other source>". Honkura never switches by itself.
 
-## Books through torrents (optional)
+## Books through torrents
 
-Start the extra services with `podman compose --profile torrents up -d`. This adds Prowlarr (searches the
-indexers you add) and qBittorrent (downloads). Honkura ships with no indexers: add the ones you choose in
-Prowlarr (`http://localhost:9696`).
+`compose.yaml` starts Transmission, a free open-source torrent program that needs no account. Honkura hands torrents to
+it and imports the finished books. To use it: open a website tab in **Browse**, copy a magnet link (or save a
+`.torrent` file) and paste it / drop it in the box. Progress is on the **Downloads** page; the book is matched with Open
+Library and added to the library, and files it can't identify wait in the **Import inbox** (top of Downloads).
+**Users**: tick "Use torrents" for the people who may use it (admins always can).
 
-1. Prowlarr: **Settings → General** has the API key. Add your indexers.
-2. qBittorrent (`http://localhost:8080`): the first login is `admin` with a one-time password shown in
-   `podman compose logs qbittorrent`. Set your own under **Options → Web UI**.
-3. Honkura **Settings → Torrents**: enter the API key and qBittorrent's password, then **Test connection**.
-4. **Users**: tick "Use torrents" for the people who may search (admins always can).
-5. **Browse → Torrents**: search and press **Download**, or paste a magnet link / drop a `.torrent` file into the box at the top. Progress is on the **Downloads** page. When it is done the
-   book is matched with Open Library and added to the library. Files it can't identify wait in the
-   **Import inbox** (top of Downloads): choose the right book, type the title, or discard.
+Finished files are linked (or copied) into the library, so Transmission keeps seeding; tick "Remove the torrent after
+importing" in Settings → Torrent downloads if you don't want that. If your torrent program runs somewhere else, or you
+prefer qBittorrent, change it under **Connection details** there (and the folder mapping under **Folders**).
 
-Finished files are linked (or copied) into the library, so qBittorrent keeps seeding; tick "Remove the torrent
-after importing" in Settings if you don't want that. If qBittorrent runs somewhere else, set the folder
-mapping under **Folders** in the same Settings card.
+Optional: `podman compose --profile torrents up -d` also starts Prowlarr, which lets you search for books by name in
+**Browse → Torrents**. Honkura ships with no indexers: add the ones you choose in Prowlarr (`http://localhost:9696`,
+API key under **Settings → General**) and enter the key under Connection details.
 
 ## Websites you read books from
 

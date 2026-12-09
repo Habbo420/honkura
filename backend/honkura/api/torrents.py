@@ -102,7 +102,7 @@ async def send(body: SendIn, request: Request, user: User = Depends(require_perm
         h = await torrents.send(request.app.state.http, pconf, qconf, release)
     except torrents.TorrentError as e:
         raise _fail(e) from e
-    job = Job(user_id=user.id, kind="torrent", message="Sent to qBittorrent",
+    job = Job(user_id=user.id, kind="torrent", message="Sent to the download program",
               params={"hash": h, "label": release.title, "size": release.size, "indexer": release.indexer})
     db.add(job)
     db.commit()
@@ -111,7 +111,7 @@ async def send(body: SendIn, request: Request, user: User = Depends(require_perm
 
 
 def _start(db: DbSession, request: Request, user: User, h: str, label: str, size: int = 0, indexer: str = "") -> int:
-    job = Job(user_id=user.id, kind="torrent", message="Sent to qBittorrent",
+    job = Job(user_id=user.id, kind="torrent", message="Sent to the download program",
               params={"hash": h, "label": label, "size": size, "indexer": indexer})
     db.add(job)
     db.commit()
@@ -132,7 +132,7 @@ async def send_magnet(body: MagnetIn, request: Request, user: User = Depends(req
         raise ApiError(422, "invalid_input", "That is not a magnet link. It starts with magnet:?xt=")
     try:
         expected = torrents.magnet_hash(link)
-        h = await torrents.QBittorrent(request.app.state.http, torrents.qbit_settings(db, settings)).add("magnet", link)
+        h = await torrents.engine(request.app.state.http, torrents.qbit_settings(db, settings)).add("magnet", link)
     except torrents.TorrentError as e:
         raise _fail(e) from e
     names = parse_qs(link[len("magnet:?"):]).get("dn")
@@ -149,7 +149,7 @@ async def send_torrent_file(request: Request, file: UploadFile = File(...),
         raise ApiError(422, "invalid_input", "That is not a .torrent file.")
     try:
         torrents.info_hash(data)
-        h = await torrents.QBittorrent(request.app.state.http, torrents.qbit_settings(db, settings)).add("file", data)
+        h = await torrents.engine(request.app.state.http, torrents.qbit_settings(db, settings)).add("file", data)
     except (torrents.TorrentError, ValueError) as e:
         raise _fail(e if isinstance(e, torrents.TorrentError) else torrents.TorrentError("That is not a .torrent file.")) from e
     name = (file.filename or "torrent").removesuffix(".torrent")

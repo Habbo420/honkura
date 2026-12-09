@@ -1,5 +1,6 @@
 """Phase 4: books through torrents (pretend Prowlarr, qBittorrent and Open Library; no internet)."""
 
+import json
 import time
 
 import httpx
@@ -22,6 +23,7 @@ class Fake:
         self.added = []
         self.skipped = []
         self.searches = []
+        self.rpc = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         url, path = str(request.url), request.url.path
@@ -57,6 +59,28 @@ class Fake:
             if path == "/api/v2/torrents/filePrio":
                 self.skipped.append(request.content)
                 return httpx.Response(200)
+        if request.url.host == "transmission":
+            if request.headers.get("x-transmission-session-id") != "sid1":
+                return httpx.Response(409, headers={"X-Transmission-Session-Id": "sid1"})
+            body = json.loads(request.content)
+            args = body["arguments"]
+            self.rpc.append(body["method"])
+            ok = lambda a=None: httpx.Response(200, json={"result": "success", "arguments": a or {}})  # noqa: E731
+            if body["method"] == "session-get":
+                return ok({"version": "4.0.6 (abc)"})
+            if body["method"] == "torrent-add":
+                self.added.append(args)
+                return ok({"torrent-added": {"hashString": HASH.upper()}})
+            if body["method"] == "torrent-get":
+                if "files" in args["fields"]:
+                    return ok({"torrents": [{"files": [{"name": self.name}, {"name": "cover.jpg"}],
+                                             "fileStats": [{"wanted": True}, {"wanted": True}]}]})
+                return ok({"torrents": [{"status": 6, "leftUntilDone": 0, "sizeWhenDone": 10, "rateDownload": 0,
+                                         "eta": -1, "downloadDir": "/remote", "error": 0}]})
+            if body["method"] == "torrent-set":
+                self.skipped.append(args)
+                return ok()
+            return ok()
         if request.url.host == "openlibrary.org":
             return httpx.Response(200, json={"docs": []})
         return httpx.Response(404)
@@ -74,7 +98,7 @@ def fake(admin, tmp_path, monkeypatch):
     monkeypatch.setattr("honkura.torrents.new_client", f.client)
     r = admin.patch(f"{API}/settings/server", json={
         "prowlarr": {"url": "http://prowlarr", "api_key": "key"},
-        "qbittorrent": {"url": "http://qbit", "path_from": "/remote", "path_to": str(f.folder)}})
+        "qbittorrent": {"engine": "qbittorrent", "url": "http://qbit", "path_from": "/remote", "path_to": str(f.folder)}})
     assert r.status_code == 200, r.text
     return f
 
@@ -121,7 +145,7 @@ def test_torrent_arrives_in_library(admin, fake):
     r = admin.post(f"{API}/torrents", json={"token": token})
     assert r.status_code == 201, r.text
     job = wait_job(admin)
-    assert job["state"] == "done", job
+    assert job["state"] == "done", job.get("message")
     assert "Some Book" in job["message"]
     assert (fake.folder / "book.epub").exists()  # still there for seeding
     titles = admin.get(f"{API}/library/titles").json()
@@ -183,3 +207,17 @@ def test_torrent_without_book_files_stops_early(admin, fake):
     assert r.status_code == 201
     job = wait_job(admin)
     assert job["state"] == "failed" and "no EPUB" in job["error"]
+
+
+def test_transmission_needs_no_account(admin, fake):
+    (fake.folder / "book.epub").write_bytes(samples.epub(title="Some Book", authors=("Ada Writer",)))
+    r = admin.patch(f"{API}/settings/server", json={"qbittorrent": {"engine": "transmission", "url": "http://transmission:9091"}})
+    assert r.status_code == 200, r.text
+    st = admin.get(f"{API}/torrents/status").json()
+    assert st["qbittorrent"]["reachable"] and st["qbittorrent"]["version"] == "4.0.6"
+    r = admin.post(f"{API}/torrents/magnet", json={"magnet": f"magnet:?xt=urn:btih:{HASH}&dn=Some+Book"})
+    assert r.status_code in (200, 201, 202), r.text
+    job = wait_job(admin)
+    assert job["state"] == "done", job.get("message")
+    assert fake.added and fake.added[0]["filename"].startswith("magnet:")
+    assert fake.skipped == [{"ids": [HASH], "files-unwanted": [1]}]  # the cover image is skipped

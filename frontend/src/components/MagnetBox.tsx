@@ -18,7 +18,7 @@ export default function MagnetBox({ autoFocus = false }: { autoFocus?: boolean }
     try {
       await api("/torrents/magnet", { body: { magnet: magnet.trim() } });
       setLink("");
-      setNote("Sent to qBittorrent.");
+      setNote("Sent to the download program.");
       qc.invalidateQueries({ queryKey: ["jobs"] });
     } catch (e) { setError(e); }
   }
@@ -29,7 +29,7 @@ export default function MagnetBox({ autoFocus = false }: { autoFocus?: boolean }
     form.append("file", file);
     try {
       await api("/torrents/file", { form });
-      setNote(`${file.name} sent to qBittorrent.`);
+      setNote(`${file.name} sent to the download program.`);
       qc.invalidateQueries({ queryKey: ["jobs"] });
     } catch (e) { setError(e); }
   }

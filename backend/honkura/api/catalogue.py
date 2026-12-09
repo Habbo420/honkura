@@ -97,6 +97,7 @@ class QbitSettings(BaseModel):
     url: str
     username: str
     password_set: bool
+    engine: str
     category: str
     save_path: str
     path_from: str
@@ -124,6 +125,7 @@ class ProwlarrIn(BaseModel):
 
 
 class QbitIn(BaseModel):
+    engine: str | None = Field(None, pattern="^(transmission|qbittorrent)$")
     url: str | None = Field(None, max_length=500)
     username: str | None = Field(None, max_length=200)
     password: str | None = Field(None, max_length=500)

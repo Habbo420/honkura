@@ -44,7 +44,7 @@ CATEGORIES = {"ebooks": [7020], "books": [7000], "comics": [7030], "all": []}
 POLL_SECONDS = 3.0
 DONE_STATES = {"uploading", "stalledUP", "pausedUP", "stoppedUP", "queuedUP", "forcedUP", "checkingUP"}
 STATE_TEXT = {
-    "metaDL": "Getting the torrent's details", "stalledDL": "Waiting for peers", "queuedDL": "Waiting in qBittorrent's queue",
+    "metaDL": "Getting the torrent's details", "stalledDL": "Waiting for peers", "queuedDL": "Waiting in the torrent client's queue",
     "checkingDL": "Checking files", "checkingResumeData": "Checking files", "allocating": "Making room on disk",
     "moving": "Moving files", "forcedMetaDL": "Getting the torrent's details",
 }
@@ -287,6 +287,116 @@ class QBittorrent:
         await self._call("POST", "/torrents/delete", data={"hashes": h, "deleteFiles": str(delete_files).lower()})
 
 
+class Transmission:
+    """Transmission (open source, no account needed by default). Speaks the same small set of calls as
+    QBittorrent below and answers in the same shapes, so the rest of Honkura does not care which one is used."""
+
+    def __init__(self, http: httpx.AsyncClient, conf: dict):
+        self.http = http
+        self.conf = conf
+        url = (conf.get("url") or "").rstrip("/")
+        self.url = url if url.endswith("/rpc") else f"{url}/transmission/rpc" if url else ""
+
+    async def _rpc(self, method: str, **arguments) -> dict:
+        if not self.url:
+            raise TorrentError("The torrent client is not set up. An admin can add its address in Settings.")
+        auth = (self.conf["username"], self.conf.get("password") or "") if self.conf.get("username") else None
+        for attempt in (1, 2):
+            headers = {"X-Transmission-Session-Id": _tsid.get(self.url, "")}
+            try:
+                r = await self.http.post(self.url, json={"method": method, "arguments": arguments}, headers=headers,
+                                         auth=auth, timeout=30)
+            except httpx.HTTPError as e:
+                raise _err("Transmission", e) from e
+            if r.status_code == 409 and attempt == 1:  # Transmission hands out a session id on the first call
+                _tsid[self.url] = r.headers.get("X-Transmission-Session-Id", "")
+                continue
+            if r.status_code == 401:
+                raise TorrentError("Transmission asked for a login. Enter its user name and password in Settings.")
+            if r.status_code >= 400:
+                raise TorrentError(f"Transmission answered with an error (HTTP {r.status_code}).")
+            try:
+                data = r.json()
+            except ValueError as e:
+                raise TorrentError("That address did not answer like Transmission. Check it in Settings.") from e
+            if data.get("result") != "success":
+                raise TorrentError(f"Transmission: {data.get('result')}")
+            return data.get("arguments") or {}
+        raise TorrentError("Transmission would not accept the request.")
+
+    async def version(self) -> str:
+        return str((await self._rpc("session-get")).get("version", "")).split(" ")[0]
+
+    async def add(self, kind: str, torrent: bytes | str) -> str:
+        args: dict = {"labels": ["honkura"]}
+        if self.conf.get("save_path"):
+            args["download-dir"] = self.conf["save_path"]
+        if kind == "magnet":
+            args["filename"] = torrent
+        else:
+            args["metainfo"] = base64.b64encode(torrent).decode()  # type: ignore[arg-type]
+        out = await self._rpc("torrent-add", **args)
+        got = out.get("torrent-added") or out.get("torrent-duplicate") or {}
+        h = (got.get("hashString") or "").lower()
+        if not h:
+            raise TorrentError("Transmission did not accept the torrent.")
+        return h
+
+    async def _get(self, h: str, *fields: str) -> dict | None:
+        items = (await self._rpc("torrent-get", ids=[h], fields=list(fields))).get("torrents") or []
+        return items[0] if items else None
+
+    async def info(self, h: str) -> dict | None:
+        t = await self._get(h, "status", "percentDone", "rateDownload", "eta", "downloadDir", "error",
+                            "metadataPercentComplete", "leftUntilDone", "sizeWhenDone")
+        if t is None:
+            return None
+        status, total = t["status"], t.get("sizeWhenDone") or 0
+        progress = 1.0 if status in (5, 6) else (1 - t.get("leftUntilDone", 0) / total if total else 0.0)
+        done = progress >= 1
+        if t.get("error"):
+            state = "error"
+        elif status == 0:
+            state = "pausedUP" if done else "pausedDL"
+        elif status in (1, 2):
+            state = "checkingUP" if done else "checkingDL"
+        elif status == 3:
+            state = "queuedDL"
+        elif status == 4:
+            state = "downloading" if t.get("metadataPercentComplete", 1) >= 1 else "metaDL"
+        else:
+            state = "uploading"
+        return {"state": state, "progress": progress, "dlspeed": t.get("rateDownload", 0), "eta": t.get("eta", 0),
+                "save_path": t.get("downloadDir", "")}
+
+    async def files(self, h: str) -> list[dict]:
+        t = await self._get(h, "files", "fileStats") or {}
+        stats = t.get("fileStats") or []
+        return [{"name": f["name"], "index": i, "priority": 1 if (stats[i]["wanted"] if i < len(stats) else True) else 0}
+                for i, f in enumerate(t.get("files") or [])]
+
+    async def skip_files(self, h: str, indexes: list[int]) -> None:
+        if indexes:
+            await self._rpc("torrent-set", ids=[h], **{"files-unwanted": indexes})
+
+    async def pause(self, h: str) -> None:
+        await self._rpc("torrent-stop", ids=[h])
+
+    async def resume(self, h: str) -> None:
+        await self._rpc("torrent-start", ids=[h])
+
+    async def delete(self, h: str, delete_files: bool) -> None:
+        await self._rpc("torrent-remove", ids=[h], **{"delete-local-data": delete_files})
+
+
+_tsid: dict[str, str] = {}
+
+
+def engine(http: httpx.AsyncClient, conf: dict):
+    """The download program Honkura hands torrents to: Transmission (default) or qBittorrent."""
+    return QBittorrent(http, conf) if conf.get("engine") == "qbittorrent" else Transmission(http, conf)
+
+
 def local_path(conf: dict, remote: str) -> Path:
     """Turn a path as qBittorrent sees it into one Honkura can open (Settings: folder mapping)."""
     remote_prefix = (conf.get("path_from") or "").rstrip("/")
@@ -325,7 +435,7 @@ def recall(token: str) -> Release | None:
 async def send(http: httpx.AsyncClient, pconf: dict, qconf: dict, release: Release) -> str:
     """Fetch the torrent through Prowlarr and add it to qBittorrent. Returns the torrent's hash."""
     kind, torrent = await Prowlarr(http, pconf).fetch(release)
-    return await QBittorrent(http, qconf).add(kind, torrent)
+    return await engine(http, qconf).add(kind, torrent)
 
 
 # ---------- the torrent job ----------
@@ -359,11 +469,11 @@ def torrent_handler(db: DbSession, settings: Settings, job: Job, ctx: JobContext
 
 async def _with_qbit(qconf: dict, fn):
     async with new_client() as http:
-        return await fn(QBittorrent(http, qconf))
+        return await fn(engine(http, qconf))
 
 
 def _follow_user(qconf: dict, h: str, ctx: JobContext, stop: JobStopped) -> None:
-    """Paused or cancelled in Honkura: do the same in qBittorrent."""
+    """Paused or cancelled in Honkura: do the same in the torrent client."""
     reason = str(stop)
     try:
         if reason == "paused":
@@ -371,16 +481,16 @@ def _follow_user(qconf: dict, h: str, ctx: JobContext, stop: JobStopped) -> None
         elif reason in ("cancelled", "deleted"):
             asyncio.run(_with_qbit(qconf, lambda q: q.delete(h, delete_files=True)))
     except TorrentError as e:
-        log.warning("could not %s torrent %s in qBittorrent: %s", reason, h, e)
+        log.warning("could not %s torrent %s in the torrent client: %s", reason, h, e)
 
 
 async def _watch(qconf: dict, h: str, job: Job, ctx: JobContext) -> list[Path]:
     """Poll qBittorrent until the torrent is complete. Returns the local paths of its book files."""
     async with new_client() as http:
-        q = QBittorrent(http, qconf)
+        q = engine(http, qconf)
         info = await q.info(h)
         if info is None:
-            raise TorrentError("The torrent is no longer in qBittorrent. It may have been removed there.")
+            raise TorrentError("The torrent is no longer in the torrent client. It may have been removed there.")
         if info.get("state") in ("pausedDL", "stoppedDL"):
             await q.resume(h)  # resumed in Honkura
         skipped = False
@@ -388,7 +498,7 @@ async def _watch(qconf: dict, h: str, job: Job, ctx: JobContext) -> list[Path]:
             await asyncio.to_thread(ctx.check)
             info = await q.info(h)
             if info is None:
-                raise TorrentError("The torrent was removed from qBittorrent.")
+                raise TorrentError("The torrent was removed from the torrent client.")
             state = info.get("state", "")
             if not skipped and state not in ("metaDL", "forcedMetaDL"):
                 skipped = True
@@ -400,16 +510,16 @@ async def _watch(qconf: dict, h: str, job: Job, ctx: JobContext) -> list[Path]:
                         except TorrentError:
                             pass
                         raise TorrentError("This torrent has no EPUB, PDF, CBZ or CBR files, so Honkura can't import it. "
-                                           "It is paused in qBittorrent; remove it there if you don't want it.")
+                                           "It is paused in the torrent client; remove it there if you don't want it.")
                     else:
                         await q.skip_files(h, [f.get("index", i) for i, f in enumerate(files)
                                                if Path(f["name"]).suffix.lower() not in IMPORT_EXTS])
                         continue  # progress changes once files are skipped
             progress = float(info.get("progress") or 0)
             if state == "error":
-                raise TorrentError("qBittorrent reports an error with this torrent. Look at it in qBittorrent.")
+                raise TorrentError("The torrent client reports an error with this torrent. Look at it in the torrent client.")
             if state == "missingFiles":
-                raise TorrentError("qBittorrent can't find this torrent's files any more.")
+                raise TorrentError("The torrent client can't find this torrent's files any more.")
             if progress >= 1 and state in DONE_STATES:
                 break
             speed = int(info.get("dlspeed") or 0)
@@ -578,6 +688,6 @@ async def status(http: httpx.AsyncClient, pconf: dict, qconf: dict) -> tuple[Sta
         except TorrentError as e:
             return Status(True, False, error=str(e))
     p = await one(bool(pconf.get("url") and pconf.get("api_key")), Prowlarr(http, pconf).version)
-    q = await one(bool(qconf.get("url")), QBittorrent(http, qconf).version)
+    q = await one(bool(qconf.get("url")), engine(http, qconf).version)
     return p, q
 

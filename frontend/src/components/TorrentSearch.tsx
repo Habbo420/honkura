@@ -7,7 +7,7 @@ import { Empty, ErrorBox, Icon, Spinner } from "./ui";
 
 const CATEGORIES = [["ebooks", "E-books"], ["books", "All books"], ["comics", "Comics"], ["all", "Everything"]];
 
-/** Search Prowlarr and send a result to qBittorrent. It then shows up in Downloads (T1, T2). */
+/** Search Prowlarr and send a result to the download program. It then shows up in Downloads (T1, T2). */
 export default function TorrentSearch({ search = true }: { search?: boolean }) {
   const qc = useQueryClient();
   const [input, setInput] = useState("");

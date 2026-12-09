@@ -302,6 +302,7 @@ export type ServerSettings = {
   suwayomi: { url: string; username: string; password_set: boolean };
   prowlarr: { url: string; api_key_set: boolean };
   qbittorrent: {
+    engine: string;
     url: string; username: string; password_set: boolean; category: string; save_path: string;
     path_from: string; path_to: string; only_book_files: boolean; remove_after_import: boolean;
   };
