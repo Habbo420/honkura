@@ -91,7 +91,7 @@ def load_items(db: DbSession, user_id: int, scope: str = "library", kind: str | 
             items.append(dict(
                 kind="series", id=s.id, title=s.title, authors=[s.author] if s.author else [],
                 cover_url=cover_url("series", s), tags=s.tags or [], language=s.language, status=s.status,
-                formats=["cbz"] if total else [], chapter_count=total,
+                formats=[("novel" if s.media == "novel" else "cbz")] if total else [], chapter_count=total, media=s.media,
                 unread_count=max(0, total - reads.get(s.id, 0)),
                 in_library=s.id in series_added, added_at=series_added.get(s.id, s.created_at),
                 last_read_at=last.get(s.id), _alt=s.alt_titles or [],

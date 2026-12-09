@@ -104,6 +104,7 @@ class Source:
     adapter: ClassVar[str]
     display_name: ClassVar[str]
     default_settings: ClassVar[dict] = {}
+    media: ClassVar[str] = "manga"  # "novel" for sources whose chapters are text
 
     def __init__(self, source_id: int, settings: dict, http: httpx.AsyncClient, limiter: RateLimiter):
         self.id = source_id
@@ -128,6 +129,10 @@ class Source:
 
     async def pages(self, chapter_id: str) -> list[PageRef]:
         raise NotImplementedError
+
+    async def chapter_text(self, chapter_id: str) -> str:
+        """The HTML of a text chapter (novel sources only)."""
+        raise SourceError("This source has no text chapters.")
 
     async def fetch_page(self, page: PageRef) -> bytes:
         """One image, with the source's headers."""

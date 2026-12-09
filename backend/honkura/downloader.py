@@ -17,6 +17,7 @@ from .config import Settings
 from .files.comics import comicinfo_xml, sniff_image, write_cbz
 from .files.covers import save_cover
 from .files.naming import chapter_filename, format_number, safe_name
+from .files.novelhtml import clean_html
 from .jobs import JobContext, JobFailed, JobStopped
 from .models import Chapter, ChapterSource, Job, LibraryEntry, Series, SeriesSource, Source as SourceRow, User, utcnow
 from .sources.base import ChapterInfo, SeriesDetail, SourceError, new_client
@@ -46,8 +47,10 @@ def add_series(db: DbSession, settings: Settings, source: SourceRow, detail: Ser
         series = db.scalar(select(Series).where(func.lower(Series.title) == detail.title.lower()))
     if series is None:
         from .importer import _unique_folder
-        folder = _unique_folder(db, settings, Series, f"manga/{safe_name(detail.title)}")
-        series = Series(title=detail.title, folder_path=folder, alt_titles=[], tags=[])
+        from .sources.registry import ADAPTERS
+        media = ADAPTERS[source.adapter].media if source.adapter in ADAPTERS else "manga"
+        folder = _unique_folder(db, settings, Series, f"{'novels' if media == 'novel' else 'manga'}/{safe_name(detail.title)}")
+        series = Series(title=detail.title, folder_path=folder, alt_titles=[], tags=[], media=media)
         db.add(series)
         db.flush()
     # Fill in what is missing; never overwrite edits.
@@ -163,6 +166,8 @@ def download_handler(db: DbSession, settings: Settings, job: Job, ctx: JobContex
         raise JobFailed("The source is gone or turned off. Turn it on in Settings, then retry.")
     if chapter.file_path:
         return "Already on the server."
+    if series.media == "novel":
+        return _download_novel(db, settings, job, ctx, chapter, series, source)
 
     tmp = settings.data_dir / "tmp" / f"dl-{uuid.uuid4().hex}.cbz.part"
     session_factory = ctx.runner.Session
@@ -199,6 +204,44 @@ def download_handler(db: DbSession, settings: Settings, job: Job, ctx: JobContex
         return f"Downloaded {job.params.get('label', 'chapter')} ({len(pages)} pages)."
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _download_novel(db: DbSession, settings: Settings, job: Job, ctx: JobContext, chapter: Chapter,
+                    series: Series, source: SourceRow) -> str:
+    async def fetch() -> str:
+        async with new_client() as http:
+            adapter = make_adapter(source, http)
+            return await _retry(lambda: adapter.chapter_text(job.params["remote_id"]))
+
+    try:
+        ctx.progress(5, "Fetching text")
+        html = clean_html(asyncio.run(fetch()))
+    except SourceError as e:
+        record_health(ctx.runner.Session, source.id, False, str(e))
+        raise JobFailed(str(e)) from e
+    record_health(ctx.runner.Session, source.id, True)
+    if not html:
+        raise JobFailed("The source sent an empty chapter.")
+    ctx.check()
+    final = settings.data_dir / series.folder_path / f"c{int(chapter.number * 100):06d}-{uuid.uuid4().hex[:6]}.html"
+    final.parent.mkdir(parents=True, exist_ok=True)
+    tmp = settings.data_dir / "tmp" / f"dl-{uuid.uuid4().hex}.html.part"
+    try:
+        tmp.write_text(html, encoding="utf-8")
+        db.refresh(chapter)
+        chapter.file_path = f"{series.folder_path}/{final.name}"
+        chapter.size = tmp.stat().st_size
+        chapter.downloaded_at = utcnow()
+        db.flush()
+        os.replace(tmp, final)
+        try:
+            db.commit()
+        except Exception:
+            final.unlink(missing_ok=True)
+            raise
+    finally:
+        tmp.unlink(missing_ok=True)
+    return f"Downloaded {job.params.get('label', 'chapter')}."
 
 
 async def _fetch_all(source: SourceRow, remote_id: str, ctx: JobContext) -> list[tuple[str, bytes]]:

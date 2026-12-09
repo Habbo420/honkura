@@ -62,6 +62,26 @@ nobody uses Suwayomi's own website (it is turned off and not published on a port
 
 If an extension breaks, its source gets an amber dot in Browse after three failures in a row.
 
+## Novels (plugins)
+
+Next to manga extensions, **Extensions → Novel plugins** runs plugins in the LNReader format, so novels work the
+same way manga does: browse, search, read online, optionally download, offline, and reading progress.
+
+1. You need Node.js 22 or newer on the server (the container image already has it). In development run
+   `npm ci` once in `backend/honkura/novelplugins`.
+2. **Extensions → Novel plugins**: paste the address of a plugin list (a JSON file). Honkura ships no plugins and no
+   list; the LNReader project publishes one at
+   `https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json`.
+3. Install a plugin. It appears in Browse as "<name> (novels)". Novels are marked NOVEL in the library.
+
+Things to know:
+- A plugin is someone else's code. It runs in a separate Node.js process that can only read its own folder and is
+  not allowed to reach addresses on your home network or this machine; it can only talk to the public internet.
+- Websites that ask visitors to prove they are human (Cloudflare and similar) won't work, and sites change, so some
+  plugins will break from time to time. In a test of 14 random English plugins about 9 returned novels.
+- Chapter text is cleaned before it is saved or shown (no scripts, styles or images). Downloaded chapters live in
+  `data/novels/<Title>/` as small HTML files.
+
 ## Reading without downloading
 
 Downloading is optional. On a source's preview page every chapter has a **Read** button: the server fetches the pages

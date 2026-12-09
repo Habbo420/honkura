@@ -205,6 +205,7 @@ function ItemCard({ item }: { item: LibraryItem }) {
       <div className="cover-wrap">
         <Cover url={item.cover_url} title={item.title} />
         {item.kind === "series" && item.unread_count > 0 && <span className="badge">{item.unread_count}</span>}
+        {item.kind === "series" && item.media === "novel" && <span className="format-tag">NOVEL</span>}
         {item.kind === "book" && <span className="format-tag">{item.formats.join(" · ").toUpperCase()}</span>}
         {!item.in_library && <span className="not-in-lib" title="Not in your library">+</span>}
         {item.kind === "book" && item.progress_percent ? (

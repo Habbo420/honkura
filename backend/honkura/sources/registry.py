@@ -11,9 +11,11 @@ from ..models import Source as SourceRow
 from ..models import utcnow
 from .base import RateLimiter, Source
 from .mangadex import MangaDexSource
+from .novel import NovelSource
 from .suwayomi import SuwayomiSource
 
-ADAPTERS: dict[str, type[Source]] = {MangaDexSource.adapter: MangaDexSource, SuwayomiSource.adapter: SuwayomiSource}
+ADAPTERS: dict[str, type[Source]] = {MangaDexSource.adapter: MangaDexSource, SuwayomiSource.adapter: SuwayomiSource,
+                                    NovelSource.adapter: NovelSource}
 
 # Three failures in a row mark a source degraded (shown as a warning on Browse).
 DEGRADED_AFTER = 3

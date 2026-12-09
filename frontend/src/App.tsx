@@ -16,7 +16,7 @@ import OfflinePage from "./pages/Offline";
 import { useOnline } from "./offline";
 
 // The readers pull in big libraries (EPUB and PDF engines), so load them only when needed.
-const MangaReader = lazy(() => import("./pages/MangaReader"));
+const ChapterReader = lazy(() => import("./pages/ChapterReader"));
 const BookReader = lazy(() => import("./pages/BookReader"));
 const PdfReader = lazy(() => import("./pages/PdfReader"));
 
@@ -33,7 +33,7 @@ export default function App() {
   return (
     <Suspense fallback={<Spinner full />}>
       <Routes>
-        <Route path="/read/chapter/:chapterId" element={<MangaReader />} />
+        <Route path="/read/chapter/:chapterId" element={<ChapterReader />} />
         <Route path="/read/book/:bookId" element={<BookReader />} />
         <Route path="/read/pdf/:bookId" element={<PdfReader />} />
         <Route element={<Layout />}>

@@ -4,7 +4,7 @@
 // it wins for small data (so reading positions stay fresh) and the saved copy is refreshed.
 const OFFLINE_CACHE = "honkura-offline-v1";
 // Big, never-changing files: use the saved copy straight away (saves data and time on a bad connection).
-const FILES = /^\/api\/v1\/(books\/\d+\/(file\/[a-z0-9]+|cover)|series\/\d+\/cover|chapters\/\d+\/pages\/\d+)$/;
+const FILES = /^\/api\/v1\/(books\/\d+\/(file\/[a-z0-9]+|cover)|series\/\d+\/cover|chapters\/\d+\/(pages\/\d+|text))$/;
 const SLOW_MS = 5000;
 
 self.addEventListener("fetch", (event) => {

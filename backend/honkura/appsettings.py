@@ -14,6 +14,7 @@ CHECK_INTERVAL_DEFAULT = 6
 def defaults(settings: Settings) -> dict:
     return {
         "check_interval_hours": CHECK_INTERVAL_DEFAULT,
+        "novel_repos": [],  # addresses of novel plugin lists (LNReader format)
         "websites": [],  # [{id, name, url}]: sites to browse for magnet links
         "backup": {"enabled": True, "every_hours": 24, "keep": 14},
         "suwayomi": {"url": settings.suwayomi_url, "username": "", "password": ""},

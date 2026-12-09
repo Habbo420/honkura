@@ -2,6 +2,7 @@
 
 data/
   manga/<Series>/cover.jpg, c001.cbz ...
+  novels/<Series>/cover.jpg, c0001.html ...
   books/<Author>/<Title>/<Title>.epub, cover.jpg
   staging/   torrent and upload landing area
   inbox/     unmatched imports
@@ -15,7 +16,7 @@ from pathlib import Path
 
 from .config import Settings
 
-SUBFOLDERS = ("manga", "books", "staging", "inbox", "tmp", "config", "config/plugins", "backups")
+SUBFOLDERS = ("manga", "novels", "books", "staging", "inbox", "tmp", "config", "config/plugins", "backups")
 
 
 def ensure_layout(settings: Settings) -> None:

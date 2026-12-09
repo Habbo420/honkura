@@ -126,6 +126,7 @@ class LibraryItem(BaseModel):
     rating: int | None = None
     formats: list[str]
     chapter_count: int = 0
+    media: str | None = None  # "manga" or "novel" for series
     unread_count: int = 0
     progress_percent: float | None = None
     in_library: bool
@@ -167,6 +168,7 @@ class ChapterOut(BaseModel):
 
 class ChapterDetail(ChapterOut):
     series_title: str
+    media: str = "manga"
     prev_id: int | None
     next_id: int | None
 
@@ -181,6 +183,7 @@ class SeriesOut(BaseModel):
     language: str | None
     tags: list[str]
     cover_url: str | None
+    media: str = "manga"
     chapter_count: int
     unread_count: int
     in_library: bool

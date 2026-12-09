@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "honkura"
-version = "0.0.15"
+version = "0.0.16"
 description = "Self-hosted manga and book reading server"
 requires-python = ">=3.12"
 dependencies = [
@@ -32,7 +32,8 @@ honkura = "honkura.cli:main"
 include = ["honkura*"]
 
 [tool.setuptools.package-data]
-honkura = ["migrations/*.py", "migrations/*.ini", "migrations/versions/*.py"]
+honkura = ["migrations/*.py", "migrations/*.ini", "migrations/versions/*.py",
+                    "novelplugins/runner.mjs", "novelplugins/package.json", "novelplugins/package-lock.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

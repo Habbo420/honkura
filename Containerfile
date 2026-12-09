@@ -8,7 +8,13 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# 2. The server, serving the built web app.
+# 2. The libraries the novel plugin runner needs.
+FROM docker.io/library/node:22-slim AS novel
+WORKDIR /runner
+COPY backend/honkura/novelplugins/package.json backend/honkura/novelplugins/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+# 3. The server, serving the built web app.
 FROM docker.io/library/python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
@@ -26,9 +32,14 @@ RUN apt-get update \
 WORKDIR /app
 COPY backend/ /app/backend/
 COPY --from=web /web/dist /app/web/
+# Node.js runs novel plugins (in a separate, locked-down process).
+COPY --from=novel /usr/local/bin/node /usr/local/bin/node
 RUN pip install --no-cache-dir /app/backend \
  && useradd --uid 1000 --create-home honkura \
  && mkdir -p /data /db && chown honkura:honkura /data /db
+
+COPY --from=novel /runner/node_modules /usr/local/lib/honkura-node_modules
+RUN ln -s /usr/local/lib/honkura-node_modules "$(python -c "import honkura.novelplugins as m, os; print(os.path.dirname(m.__file__))")/node_modules"
 
 USER honkura
 VOLUME ["/data", "/db"]

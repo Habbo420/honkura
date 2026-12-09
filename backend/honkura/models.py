@@ -107,6 +107,7 @@ class Series(Base):
     tags: Mapped[list] = mapped_column(JSON, default=list)
     cover_path: Mapped[str | None] = mapped_column(String(1000))
     folder_path: Mapped[str] = mapped_column(String(1000))  # relative to data/
+    media: Mapped[str] = mapped_column(String(16), default="manga", server_default="manga")  # manga | novel
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
@@ -363,3 +364,18 @@ class ImportInbox(Base):
     state: Mapped[str] = mapped_column(String(16), default="pending")  # pending, imported, discarded
     book_id: Mapped[int | None] = mapped_column(ForeignKey("book.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class NovelPlugin(Base):
+    """A novel plugin (LNReader format) installed on this server. The code lives in data/config/plugins/novel/."""
+
+    __tablename__ = "novel_plugin"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    site: Mapped[str | None] = mapped_column(String(500))
+    lang: Mapped[str | None] = mapped_column(String(64))
+    version: Mapped[str] = mapped_column(String(64))
+    repo_url: Mapped[str | None] = mapped_column(String(1000))
+    icon_url: Mapped[str | None] = mapped_column(String(1000))
+    installed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

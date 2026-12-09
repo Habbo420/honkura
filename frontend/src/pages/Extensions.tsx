@@ -15,22 +15,35 @@ function HideAdultToggle({ hide, set }: { hide: boolean; set: (v: boolean) => vo
 }
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Extension, type SuwayomiSource, type SuwayomiStatus } from "../api";
+import { api, type NovelPlugin as NovelPluginT, type Extension, type SuwayomiSource, type SuwayomiStatus } from "../api";
 import { useAuth } from "../auth";
 import { Empty, ErrorBox, Icon, Spinner } from "../components/ui";
 
 type Tab = "extensions" | "sources" | "repos";
 
-/** Mihon-style extensions, run by Suwayomi: repositories, extensions, and which sources show in Browse. */
+/** Two kinds of add-ons: manga extensions (run by Suwayomi) and novel plugins (run by Honkura's Node.js host). */
 export default function ExtensionsPage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>("extensions");
-  const status = useQuery({ queryKey: ["suwayomi", "status"], queryFn: () => api<SuwayomiStatus>("/suwayomi/status") });
-
+  const [kind, setKind] = useState<"manga" | "novel">(() => (localStorage.getItem("honkura.extKind") === "novel" ? "novel" : "manga"));
   if (user?.role !== "admin") return <div className="page"><Empty title="Admins only" /></div>;
+  const pick = (k: "manga" | "novel") => { localStorage.setItem("honkura.extKind", k); setKind(k); };
   return (
     <div className="page extensions">
       <h1>Extensions</h1>
+      <div className="segmented" role="tablist" aria-label="Kind of extension">
+        <button role="tab" aria-selected={kind === "manga"} className={kind === "manga" ? "on" : ""} onClick={() => pick("manga")}>Manga extensions</button>
+        <button role="tab" aria-selected={kind === "novel"} className={kind === "novel" ? "on" : ""} onClick={() => pick("novel")}>Novel plugins</button>
+      </div>
+      {kind === "manga" ? <MangaExtensions /> : <NovelPlugins />}
+    </div>
+  );
+}
+
+function MangaExtensions() {
+  const [tab, setTab] = useState<Tab>("extensions");
+  const status = useQuery({ queryKey: ["suwayomi", "status"], queryFn: () => api<SuwayomiStatus>("/suwayomi/status") });
+  return (
+    <>
       {status.isLoading ? <Spinner /> : !status.data?.reachable ? (
         <div className="warn-box">
           {status.data?.configured
@@ -51,7 +64,98 @@ export default function ExtensionsPage() {
           {tab === "repos" && <Repos />}
         </>
       )}
-    </div>
+    </>
+  );
+}
+
+/** LNReader-style novel plugins: add a plugin list, install plugins, each becomes a source in Browse. */
+function NovelPlugins() {
+  const qc = useQueryClient();
+  const [filter, setFilter] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [repo, setRepo] = useState("");
+  const [refresh, setRefresh] = useState(false);
+  const status = useQuery({ queryKey: ["novel", "status"], queryFn: () => api<{ available: boolean; message: string }>("/novel/status") });
+  const repos = useQuery({ queryKey: ["novel", "repos"], queryFn: () => api<string[]>("/novel/repos") });
+  const plugins = useQuery({
+    queryKey: ["novel", "plugins", refresh],
+    queryFn: () => api<NovelPluginT[]>(`/novel/plugins${refresh ? "?refresh=true" : ""}`),
+    enabled: !!repos.data?.length || !!status.data?.available,
+  });
+  const shown = useMemo(() => {
+    const f = filter.trim().toLowerCase();
+    return (plugins.data ?? []).filter((p) => !f || p.name.toLowerCase().includes(f) || (p.lang ?? "").toLowerCase().includes(f));
+  }, [plugins.data, filter]);
+
+  async function run(fn: () => Promise<unknown>, key: string) {
+    setBusy(key);
+    setError(null);
+    try {
+      await fn();
+      await qc.invalidateQueries({ queryKey: ["novel"] });
+      await qc.invalidateQueries({ queryKey: ["sources"] });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+  const act = (p: NovelPluginT, action: "install" | "uninstall") => {
+    if (action === "uninstall" && !window.confirm(`Remove ${p.name}? Novels you already added keep their downloaded chapters.`)) return;
+    return run(() => api(`/novel/plugins/${encodeURIComponent(p.id)}/${action}`, { method: "POST" }), p.id);
+  };
+
+  if (status.isLoading) return <Spinner />;
+  if (!status.data?.available) return <div className="warn-box">Novel plugins can't run on this server: {status.data?.message}</div>;
+  return (
+    <>
+      <p className="muted small">Novel plugins are small programs (the LNReader format) that read a novel website. Honkura ships with none and
+        no list of them: add the address of a plugin list you trust. A plugin is other people's code, so it runs in a locked-down
+        process on the server that can only reach the public internet. Sites protected by a "verify you are human" check won't work.</p>
+      <form className="toolbar" onSubmit={(e: FormEvent) => { e.preventDefault(); if (repo.trim()) run(async () => { await api("/novel/repos", { body: { url: repo.trim() } }); setRepo(""); }, "repo"); }}>
+        <div className="search">
+          <input type="url" placeholder="Plugin list address (https://…/plugins.json)" value={repo} onChange={(e) => setRepo(e.target.value)} aria-label="Plugin list address" />
+        </div>
+        <button className="btn primary small" disabled={busy === "repo" || !repo.trim()}>Add list</button>
+      </form>
+      {repos.data?.map((url) => (
+        <div key={url} className="row small">
+          <span className="muted" style={{ flex: 1, overflowWrap: "anywhere" }}>{url}</span>
+          <button className="btn ghost small" onClick={() => run(() => api(`/novel/repos?url=${encodeURIComponent(url)}`, { method: "DELETE" }), url)}>Remove list</button>
+        </div>
+      ))}
+      <ErrorBox error={error ?? plugins.error} />
+      {!repos.data?.length ? <Empty title="No plugin list yet">Paste the address of a plugin list above.</Empty> : (
+        <>
+          <div className="toolbar">
+            <div className="search">
+              <Icon name="search" size={18} />
+              <input type="search" placeholder="Filter by name or language" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter plugins" />
+            </div>
+            <button className="btn small" onClick={() => { setRefresh(true); qc.invalidateQueries({ queryKey: ["novel", "plugins"] }); }}>Refresh</button>
+          </div>
+          {plugins.isLoading ? <Spinner /> : shown.length === 0 ? <Empty title="Nothing matches" /> : (
+            <ul className="ext-list">
+              {shown.map((p) => (
+                <li key={p.id}>
+                  <div className="ext-text">
+                    <strong>{p.name}</strong>
+                    <span className="muted small">{[p.lang, `v${p.installed_version ?? p.version}`, p.site?.replace(/^https?:\/\//, "")].filter(Boolean).join(" · ")}</span>
+                  </div>
+                  {p.installed ? (
+                    <>
+                      {p.update_available && <button className="btn small" disabled={busy === p.id} onClick={() => act(p, "install")}>Update</button>}
+                      <button className="btn ghost small" disabled={busy === p.id} onClick={() => act(p, "uninstall")}>Remove</button>
+                    </>
+                  ) : <button className="btn primary small" disabled={busy === p.id} onClick={() => act(p, "install")}>{busy === p.id ? "Installing…" : "Install"}</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </>
   );
 }
 

@@ -103,6 +103,11 @@ export async function saveSeries(series: Series, chapters: Chapter[], onProgress
     let done = 0;
     onProgress(0, chapters.length);
     for (const c of chapters) {
+      if (series.media === "novel") {  // a novel chapter is one block of text
+        size += await run([`/api/v1/chapters/${c.id}`, `/api/v1/chapters/${c.id}/text`], cache, seen, () => undefined);
+        onProgress(++done, chapters.length);
+        continue;
+      }
       const urls = [`/api/v1/chapters/${c.id}`, `/api/v1/chapters/${c.id}/pages`];
       size += await run(urls, cache, seen, () => undefined);
       const pages = await api<{ urls: string[] }>(`/chapters/${c.id}/pages`);

@@ -17,6 +17,7 @@ from .db import Database, run_migrations
 from .downloader import download_handler
 from .backup import BackupRunner
 from .follow import FollowChecker
+from .novelplugins.host import configure as configure_novels, shutdown as shutdown_novels
 from .sources.suwayomi import configure_from_settings as configure_suwayomi
 from .jobs import JobRunner
 from .sources.base import new_client
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ensure_default_sources(s)
             configure_suwayomi(s, settings)
         app.state.http = new_client()
+        configure_novels(settings)
         jobs = JobRunner(settings, db.SessionLocal)
         jobs.register("convert", convert_handler, workers=1)
         jobs.register("download", download_handler, workers=2)
@@ -68,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             follow.stop()
             backups.stop()
         jobs.shutdown()
+        shutdown_novels()
         await app.state.http.aclose()
         db.engine.dispose()
 

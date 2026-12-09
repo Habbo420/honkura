@@ -105,6 +105,7 @@ export type LibraryItem = {
   publisher: string | null;
   rating: number | null;
   formats: string[];
+  media: string | null;
   chapter_count: number;
   unread_count: number;
   progress_percent: number | null;
@@ -126,6 +127,7 @@ export type Series = {
   language: string | null;
   tags: string[];
   cover_url: string | null;
+  media: string;
   chapter_count: number;
   unread_count: number;
   in_library: boolean;
@@ -149,7 +151,7 @@ export type Chapter = {
   last_page: number | null;
 };
 
-export type ChapterDetail = Chapter & { series_title: string; prev_id: number | null; next_id: number | null };
+export type ChapterDetail = Chapter & { media: string; series_title: string; prev_id: number | null; next_id: number | null };
 
 export type Book = {
   id: number;
@@ -352,3 +354,9 @@ export type BackupInfo = {
 };
 
 export type Website = { id: string; name: string; url: string };
+
+export type NovelPlugin = {
+  id: string; name: string; site: string | null; lang: string | null; version: string;
+  installed: boolean; installed_version: string | null; update_available: boolean;
+  repo_url: string | null; source_id: number | null;
+};

@@ -1,0 +1,14 @@
+{
+  "name": "honkura-novel-runner",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Runs LNReader-style novel plugins for Honkura. Started by the server; never exposed on the network.",
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "dayjs": "^1.11.13",
+    "htmlparser2": "^9.1.0",
+    "protobufjs": "^7.4.0",
+    "urlencode": "^2.0.0"
+  }
+}

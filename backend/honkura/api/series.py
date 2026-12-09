@@ -20,6 +20,7 @@ from ..config import Settings
 from ..deps import current_user, get_db, get_settings, require_admin
 from ..errors import ApiError, not_found
 from ..files.comics import MEDIA_TYPES, list_pages, sniff_image
+from ..files.novelhtml import clean_html
 from ..models import Chapter, ChapterRead, ChapterSource, Job, LibraryEntry, Progress, Series, SeriesSource, Source, User
 from ..schemas import ChapterDetail, ChapterOut, PageList, ReadMarkIn, SeriesOut, SeriesUpdateIn
 from ..sources.base import PageRef, SourceError
@@ -53,7 +54,7 @@ def series_out(db: DbSession, series: Series, user: User) -> SeriesOut:
     return SeriesOut(
         id=series.id, title=series.title, alt_titles=series.alt_titles or [], author=series.author,
         summary=series.summary, status=series.status, language=series.language, tags=series.tags or [],
-        cover_url=catalog.cover_url("series", series), chapter_count=total, unread_count=max(0, total - read),
+        cover_url=catalog.cover_url("series", series), media=series.media, chapter_count=total, unread_count=max(0, total - read),
         in_library=entry is not None, follow_new_chapters=bool(entry and entry.follow_new_chapters),
         sources=[{"source_id": sid, "name": name, "remote_id": rid} for sid, name, rid in db.execute(
             select(Source.id, Source.name, SeriesSource.remote_id).join(Source, Source.id == SeriesSource.source_id)
@@ -157,12 +158,12 @@ def get_chapter(chapter_id: int, user: User = Depends(current_user), db: DbSessi
     """One chapter plus the previous and next readable chapters (for the next-chapter jump)."""
     chapter = _chapter_or_404(db, chapter_id)
     series = db.get(Series, chapter.series_id)
-    readable = [c for c in _sorted_chapters(db, chapter.series_id) if c.file_path]
+    readable = [c for c in _sorted_chapters(db, chapter.series_id) if c.file_path or series.media == "novel"]
     same_lang = [c for c in readable if c.language == chapter.language]
     before = [c for c in same_lang if c.number < chapter.number]
     after = [c for c in same_lang if c.number > chapter.number]
     row = _chapter_rows(db, user, [chapter])[0]
-    return ChapterDetail(**row.model_dump(), series_title=series.title,
+    return ChapterDetail(**row.model_dump(), series_title=series.title, media=series.media,
                          prev_id=before[-1].id if before else None, next_id=after[0].id if after else None)
 
 
@@ -268,10 +269,51 @@ def _online_page(request: Request, db: DbSession, chapter: Chapter, n: int) -> R
     return Response(data, media_type=MEDIA_TYPES[ext], headers={"Cache-Control": ONLINE_CACHE})
 
 
+@router.get("/chapters/{chapter_id}/text")
+def chapter_text(chapter_id: int, request: Request, _user: User = Depends(current_user),
+                 db: DbSession = Depends(get_db), settings: Settings = Depends(get_settings)):
+    """A novel chapter as clean HTML: from the server's copy, or straight from the source when not downloaded."""
+    chapter = _chapter_or_404(db, chapter_id)
+    series = db.get(Series, chapter.series_id)
+    if series.media != "novel":
+        raise ApiError(409, "not_a_novel", "This is not a novel chapter.")
+    if chapter.file_path:
+        try:
+            html = data_path(settings, chapter.file_path).read_text(encoding="utf-8")
+        except OSError as e:
+            raise ApiError(500, "file_broken", "The chapter file is missing or damaged.") from e
+        return Response(html, media_type="text/html; charset=utf-8", headers={"Cache-Control": IMAGE_CACHE})
+    rows = db.execute(
+        select(Source, ChapterSource).join(ChapterSource, ChapterSource.source_id == Source.id)
+        .outerjoin(SeriesSource, (SeriesSource.source_id == Source.id) & (SeriesSource.series_id == chapter.series_id))
+        .where(ChapterSource.chapter_id == chapter.id, Source.enabled.is_(True))
+        .order_by(SeriesSource.priority, Source.position, Source.id)).all()
+    if not rows:
+        raise ApiError(404, "not_available", "This chapter is not on the server and no source that is turned on has it.")
+    factory = request.app.state.db.SessionLocal
+    last: SourceError | None = None
+    for row, link in rows:
+        adapter = make_adapter(row, request.app.state.http)
+        try:
+            html = clean_html(anyio.from_thread.run(adapter.chapter_text, link.remote_id))
+        except SourceError as e:
+            record_health(factory, row.id, False, str(e))
+            last = e
+            continue
+        if not html:
+            last = SourceError("The source sent an empty chapter.")
+            continue
+        record_health(factory, row.id, True)
+        return Response(html, media_type="text/html; charset=utf-8", headers={"Cache-Control": ONLINE_CACHE})
+    raise ApiError(502, "source_error", str(last) if last else "The source has no text for this chapter.")
+
+
 @router.get("/chapters/{chapter_id}/pages", response_model=PageList)
 def chapter_pages(chapter_id: int, request: Request, _user: User = Depends(current_user),
                   db: DbSession = Depends(get_db), settings: Settings = Depends(get_settings)):
     chapter = _chapter_or_404(db, chapter_id)
+    if db.get(Series, chapter.series_id).media == "novel":
+        raise ApiError(409, "not_manga", "This is a novel chapter: read it as text.")
     if chapter.file_path is None:  # not downloaded: read it from the source
         _row, refs = _online_refs(request, db, chapter)
         return PageList(chapter_id=chapter.id, count=len(refs),
@@ -287,6 +329,8 @@ def chapter_page(chapter_id: int, n: int, request: Request, _user: User = Depend
     """One page image (1 = first page): out of the CBZ, or fetched from the source when the chapter
     has not been downloaded."""
     chapter = _chapter_or_404(db, chapter_id)
+    if db.get(Series, chapter.series_id).media == "novel":
+        raise ApiError(409, "not_manga", "This is a novel chapter: read it as text.")
     if chapter.file_path is None:
         return _online_page(request, db, chapter, n)
     path, names = _pages_for(chapter, settings)
