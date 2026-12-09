@@ -93,7 +93,7 @@ export default function LibraryPage() {
         </div>
         <FolderTree selected={folder} onSelect={(id) => set({ folder: id ? String(id) : null })} />
         {!!titles.data?.length && (
-          <details className="panel-section facet titles" open>
+          <details className="panel-section facet titles">
             <summary><h3>Titles</h3><span className="count">{titles.data.length}</span></summary>
             <ul>
               {titles.data.map((t) => (
@@ -110,7 +110,7 @@ export default function LibraryPage() {
           const values = facets.data?.[f.key] ?? [];
           if (!values.length) return null;
           return (
-            <details key={f.key} className="panel-section facet" open={!!params.get(f.param) || f.key === "authors"}>
+            <details key={f.key} className="panel-section facet" open={!!params.get(f.param)}>
               <summary><h3>{f.label}</h3><span className="count">{values.length}</span></summary>
               <ul>
                 {values.map((v) => {
