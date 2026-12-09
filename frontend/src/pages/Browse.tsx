@@ -14,8 +14,8 @@ export default function BrowsePage() {
   const [params, setParams] = useSearchParams();
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => api<SourceInfo[]>("/sources") });
   const enabled = (sources.data ?? []).filter((s) => s.enabled);
-  // Torrent search appears for people who may use it, once an admin has set Prowlarr and qBittorrent up.
-  const torrent = useQuery({ queryKey: ["torrents-available"], queryFn: () => api<{ enabled: boolean }>("/torrents/available"), retry: false });
+  // Pasting a magnet link or .torrent file needs only the download engine; searching indexers also needs Prowlarr.
+  const torrent = useQuery({ queryKey: ["torrents-available"], queryFn: () => api<{ enabled: boolean; search: boolean }>("/torrents/available"), retry: false });
   const hasTorrents = !!torrent.data?.enabled;
   const { user } = useAuth();
   const websites = useQuery({ queryKey: ["websites"], queryFn: () => api<Website[]>("/websites") });
@@ -83,7 +83,7 @@ export default function BrowsePage() {
         </div>
       </header>
       {adding && <AddWebsite onClose={() => setAdding(false)} />}
-      {site ? <WebsiteView key={site.id} site={site} torrents={hasTorrents} canEdit={canEditSites} /> : torrents ? <TorrentSearch /> : !source ? (
+      {site ? <WebsiteView key={site.id} site={site} torrents={hasTorrents} canEdit={canEditSites} /> : torrents ? <TorrentSearch search={!!torrent.data?.search} /> : !source ? (
         <Empty title="Nothing to browse yet">Add a website with “+ Website”, or ask an admin to turn on sources under Extensions.</Empty>
       ) : all ? (
         <>

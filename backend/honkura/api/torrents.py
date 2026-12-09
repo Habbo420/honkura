@@ -43,14 +43,15 @@ async def torrent_status(request: Request, _admin: User = Depends(require_admin)
 
 
 class Availability(BaseModel):
-    enabled: bool  # set up, and this user may use it
+    enabled: bool  # the download engine (qBittorrent) is set up and this user may use it: magnet links and .torrent files
+    search: bool = False  # Prowlarr is set up as well: searching indexers
 
 
 @router.get("/torrents/available", response_model=Availability)
 def available(user: User = Depends(require_permission("can_torrent")), db: DbSession = Depends(get_db),
               settings: Settings = Depends(get_settings)):
     p, q = torrents.prowlarr_settings(db, settings), torrents.qbit_settings(db, settings)
-    return Availability(enabled=bool(p["url"] and p["api_key"] and q["url"]))
+    return Availability(enabled=bool(q["url"]), search=bool(p["url"] and p["api_key"] and q["url"]))
 
 
 class ReleaseOut(BaseModel):

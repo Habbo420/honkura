@@ -418,19 +418,24 @@ function TorrentsAdmin() {
   const p = settings.data?.prowlarr, q = settings.data?.qbittorrent;
   return (
     <section className="card">
-      <h2>Torrents (books)</h2>
-      <p className="muted small">Prowlarr searches the indexers you add to it; qBittorrent downloads. Honkura ships with no
-        indexers, so you choose and add them in Prowlarr yourself. Finished books are matched with Open Library and added to the
-        library; anything unsure waits in the Import inbox. Turn it on per person with "Use torrents" under Users.</p>
+      <h2>Torrent downloads</h2>
+      <p className="muted small">To download a torrent, open one of your website tabs in Browse, copy a magnet link (or save a
+        .torrent file) and paste it into the box there. A download program called qBittorrent does the actual downloading in the
+        background; Honkura then adds the finished book to your library, and anything it can't identify waits in the Import inbox
+        on the Downloads page. Turn it on per person with "Use torrents" under Users.</p>
+      <details>
+        <summary>Connection details (normally nothing to change)</summary>
       {settings.isLoading ? <Spinner /> : p && q && (
         <form className="stack" onSubmit={submit} key={JSON.stringify([p, { ...q }])}>
-          <label>Prowlarr address <input name="p_url" type="url" placeholder="http://prowlarr:9696" defaultValue={p.url} /></label>
-          <label>Prowlarr API key <span className="muted small">{p.api_key_set ? "(saved; leave empty to keep it)" : "(Prowlarr → Settings → General)"}</span>
-            <input name="p_key" type="password" autoComplete="new-password" /></label>
+          <p className="muted small">qBittorrent is the download program. Its address and login:</p>
           <label>qBittorrent address <input name="q_url" type="url" placeholder="http://qbittorrent:8080" defaultValue={q.url} /></label>
           <label>qBittorrent user name <input name="q_user" autoComplete="off" defaultValue={q.username} /></label>
           <label>qBittorrent password <span className="muted small">{q.password_set ? "(saved; leave empty to keep it)" : ""}</span>
             <input name="q_pass" type="password" autoComplete="new-password" /></label>
+          <p className="muted small">Optional: Prowlarr lets you search for books by name instead of pasting links. Leave empty if you don't use it.</p>
+          <label>Prowlarr address <input name="p_url" type="url" placeholder="http://prowlarr:9696" defaultValue={p.url} /></label>
+          <label>Prowlarr API key <span className="muted small">{p.api_key_set ? "(saved; leave empty to keep it)" : "(Prowlarr → Settings → General)"}</span>
+            <input name="p_key" type="password" autoComplete="new-password" /></label>
           <details>
             <summary>Folders (only if qBittorrent sees them under a different path)</summary>
             <label>Download folder, as qBittorrent sees it <input name="save_path" defaultValue={q.save_path} placeholder="/data/staging" /></label>
@@ -448,6 +453,7 @@ function TorrentsAdmin() {
           <ErrorBox error={error} />
         </form>
       )}
+      </details>
     </section>
   );
 }
@@ -469,9 +475,13 @@ function BackupsAdmin() {
   const b = info.data;
   return (
     <section className="card">
-      <h2>Backups</h2>
-      <p className="muted small">A copy of the database is saved in the <code>backups</code> folder inside your data folder, so backing up
-        that one folder covers everything. To go back to one: stop Honkura, then run <code>honkura restore &lt;file&gt;</code>.</p>
+      <h2>Backups (optional)</h2>
+      <p className="muted small">Your books and manga files are just files in the data folder, so your RAID array already keeps
+        them safe from a failed disk. This only saves a small copy of Honkura's database (accounts, library, reading progress), which
+        protects against mistakes and corruption, something RAID can't do. It is tiny and you can turn it off.
+        To go back to one: stop Honkura, then run <code>honkura restore &lt;file&gt;</code>.</p>
+      <details>
+        <summary>Backup settings</summary>
       {info.isLoading ? <Spinner /> : b && (
         <>
           <div className="row">
@@ -504,6 +514,7 @@ function BackupsAdmin() {
         </>
       )}
       <ErrorBox error={error} />
+      </details>
     </section>
   );
 }

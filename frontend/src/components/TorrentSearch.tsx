@@ -8,7 +8,7 @@ import { Empty, ErrorBox, Icon, Spinner } from "./ui";
 const CATEGORIES = [["ebooks", "E-books"], ["books", "All books"], ["comics", "Comics"], ["all", "Everything"]];
 
 /** Search Prowlarr and send a result to qBittorrent. It then shows up in Downloads (T1, T2). */
-export default function TorrentSearch() {
+export default function TorrentSearch({ search = true }: { search?: boolean }) {
   const qc = useQueryClient();
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
@@ -31,7 +31,7 @@ export default function TorrentSearch() {
   return (
     <>
       <MagnetBox />
-      <div className="toolbar">
+      {search && <div className="toolbar">
         <form className="search" onSubmit={(e) => { e.preventDefault(); setQ(input.trim()); }}>
           <Icon name="search" size={18} />
           <input type="search" placeholder="Search for a book by title or author" value={input}
@@ -40,10 +40,12 @@ export default function TorrentSearch() {
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
           {CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-      </div>
-      <ErrorBox error={res.error ?? error} />
+      </div>}
+      {!search && <Empty title="Paste a magnet link or drop a .torrent file">Open one of your website tabs, copy a magnet link
+        there, and paste it above. Honkura downloads it and adds the book to your library.</Empty>}
+      {search && <ErrorBox error={res.error ?? error} />}
 
-      {res.isFetching ? <Spinner /> : !q ? (
+      {!search ? null : res.isFetching ? <Spinner /> : !q ? (
         <Empty title="Find a book on your indexers">Pick a result and Honkura downloads it, reads its details and adds it to
           your library. Files it can't identify wait in the Import inbox on the Downloads page.</Empty>
       ) : res.data && !res.data.length ? <Empty title="Nothing found">Try fewer words, or another category.</Empty> : (
