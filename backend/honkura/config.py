@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     # Largest single upload.
     max_upload_mb: int = 4096
 
+    # Suwayomi-Server, which runs Mihon-style extensions. Admins can change this in Settings;
+    # this is only the starting value (compose.yaml sets it to the suwayomi container).
+    suwayomi_url: str = ""
+
+    # Run the timed new-chapter checks. Tests turn this off and run the checks by hand.
+    background_checks: bool = True
+
     # Built web app to serve at "/". Empty means: look for frontend/dist next to the backend.
     frontend_dir: Path | None = None
 

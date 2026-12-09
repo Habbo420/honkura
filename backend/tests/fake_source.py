@@ -22,6 +22,7 @@ class FakeState:
         self.page_delay = 0.0
         self.bad_image = False
         self.calls = 0
+        self.down: set[int] = set()  # source ids that fail every call
 
 
 STATE = FakeState()
@@ -36,7 +37,12 @@ class FakeSource(Source):
     def _summary(self, rid):
         return SeriesSummary(remote_id=rid, title=STATE.series[rid]["title"], cover_url=None, author="Fake Author")
 
+    def _check_down(self):
+        if self.id in STATE.down:
+            raise SourceError(f"Fake source {self.id} is down.")
+
     async def popular(self, page):
+        self._check_down()
         if STATE.always_fail:
             raise SourceError("Fake source is down.")
         return Page([self._summary(r) for r in STATE.series], False)
@@ -45,6 +51,7 @@ class FakeSource(Source):
         return await self.popular(page)
 
     async def search(self, query, page, filters=None):
+        self._check_down()
         if STATE.always_fail:
             raise SourceError("Fake source is down.")
         return Page([self._summary(r) for r, s in STATE.series.items() if query.lower() in s["title"].lower()], False)
@@ -58,6 +65,7 @@ class FakeSource(Source):
                             cover_url="https://img.fake.test/cover.jpg")
 
     async def chapters(self, series_id):
+        self._check_down()
         s = STATE.series[series_id]
         return [ChapterInfo(remote_id=rid, number=n, language="en", group="Fake Group", page_count=s["pages"])
                 for rid, n in s["chapters"]]
@@ -70,6 +78,7 @@ class FakeSource(Source):
 
     async def fetch_page(self, page):
         STATE.calls += 1
+        self._check_down()
         if STATE.page_delay:
             await asyncio.sleep(STATE.page_delay)
         if STATE.always_fail:

@@ -346,3 +346,28 @@ table.users tr.disabled td:first-child { text-decoration: line-through; color: v
 .source-admin li { border: 1px solid var(--line); border-radius: 10px; padding: .7rem; display: grid; gap: .5rem; }
 .source-admin p { margin: 0; }
 label.toggle.small { min-height: 32px; font-size: .85rem; }
+
+/* ---------- phase 3: extensions, fallback sources, follow ---------- */
+.pill { display: inline-block; font-size: .75rem; font-weight: 600; border-radius: 999px; padding: 1px 8px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); white-space: nowrap; }
+.pill.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); }
+.extensions .segmented { margin: .6rem 0 1rem; flex-wrap: wrap; }
+.ext-list { list-style: none; margin: 0 0 1rem; padding: 0; }
+.ext-list li { display: flex; align-items: center; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--line); min-height: 52px; }
+.ext-icon { width: 40px; height: 40px; border-radius: 10px; flex: none; background: var(--line); object-fit: cover; }
+.ext-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ext-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-list .row { flex: none; }
+.break { overflow-wrap: anywhere; }
+.btn.on { border-color: var(--accent); color: var(--accent); }
+.series-sources { margin-top: 1.5rem; }
+.link-list { list-style: none; padding: 0; margin: .4rem 0; }
+.link-list li { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.grow { flex: 1; }
+.pick-list { list-style: none; padding: 0; margin: .6rem 0 0; max-height: 55vh; overflow: auto; }
+.pick-list li { display: flex; align-items: center; gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.pick-cover { width: 44px; height: 64px; flex: none; border-radius: 6px; }
+.search-groups section { margin-bottom: 1.4rem; }
+.check-line { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.stack { display: flex; flex-direction: column; gap: .6rem; max-width: 32rem; }
+.stack label { display: flex; flex-direction: column; gap: .25rem; }

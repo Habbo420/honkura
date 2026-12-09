@@ -313,6 +313,7 @@ class SeriesSource(Base):
     remote_id: Mapped[str] = mapped_column(String(500))
     priority: Mapped[int] = mapped_column(Integer, default=0)
     last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_error: Mapped[str | None] = mapped_column(String(1000))  # last failed new-chapter check
 
     __table_args__ = (UniqueConstraint("source_id", "remote_id", name="uq_series_source_remote"),)
 
@@ -331,3 +332,13 @@ class ChapterSource(Base):
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     __table_args__ = (UniqueConstraint("source_id", "remote_id", name="uq_chapter_source_remote"),)
+
+
+class AppSetting(Base):
+    """Server-wide settings an admin can change in the web app (key -> JSON value)."""
+
+    __tablename__ = "app_setting"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)

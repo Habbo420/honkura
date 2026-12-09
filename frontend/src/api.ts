@@ -144,6 +144,9 @@ export type Job = {
   error: string | null;
   created_at: string;
   finished_at: string | null;
+  source_id: number | null;
+  source_name: string | null;
+  alternatives: { source_id: number; name: string }[];
 };
 
 export type UploadResult = {
@@ -248,4 +251,39 @@ export type RemoteSeriesDetail = {
   series_id: number | null;
   in_library: boolean;
   chapters: RemoteChapter[];
+};
+
+export type SourceResults = { source_id: number; name: string; items: RemoteSeries[]; error: string | null };
+
+export type CheckStatus = { interval_hours: number; running: boolean; followed: number };
+
+export type ServerSettings = {
+  check_interval_hours: number;
+  suwayomi: { url: string; username: string; password_set: boolean };
+};
+
+export type SuwayomiStatus = { configured: boolean; reachable: boolean; version: string | null; error: string | null };
+
+export type Extension = {
+  pkg_name: string;
+  name: string;
+  lang: string;
+  version: string;
+  installed: boolean;
+  has_update: boolean;
+  obsolete: boolean;
+  nsfw: boolean;
+  icon_url: string | null;
+  store: string | null;
+};
+
+export type SuwayomiSource = {
+  remote_source: string;
+  name: string;
+  display_name: string;
+  lang: string;
+  nsfw: boolean;
+  extension: string;
+  icon_url: string | null;
+  source_id: number | null;
 };

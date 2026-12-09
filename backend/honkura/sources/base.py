@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import ClassVar, Generic, Literal, TypeVar
+from urllib.parse import urlparse
 
 import httpx
 
@@ -141,6 +142,11 @@ class Source:
             except httpx.HTTPError as e:
                 error = e
         raise SourceError(f"Could not download a page ({_describe(error) if error else 'no address'}).")
+
+    def allows_image(self, url: str) -> bool:
+        """May the server fetch this cover address for browsers? Only the source's own image hosts."""
+        parsed = urlparse(url)
+        return parsed.scheme == "https" and parsed.hostname in getattr(self, "image_hosts", ())
 
     async def fetch_cover(self, url: str) -> bytes | None:
         try:

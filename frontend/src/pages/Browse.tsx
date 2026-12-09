@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { api, qs, type RemotePage, type SourceInfo } from "../api";
+import { api, qs, type RemotePage, type RemoteSeries, type SourceInfo, type SourceResults } from "../api";
 import { Cover, Empty, ErrorBox, Icon, Sentinel, Spinner } from "../components/ui";
 
 type Tab = "popular" | "latest" | "search";
@@ -11,6 +11,7 @@ export default function BrowsePage() {
   const [params, setParams] = useSearchParams();
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => api<SourceInfo[]>("/sources") });
   const enabled = (sources.data ?? []).filter((s) => s.enabled);
+  const all = params.get("source") === "all";
   const sourceId = Number(params.get("source")) || enabled[0]?.id;
   const q = params.get("q") ?? "";
   const tab: Tab = q ? "search" : ((params.get("tab") as Tab) || "popular");
@@ -40,14 +41,31 @@ export default function BrowsePage() {
       <header className="browse-head">
         <h1>Browse</h1>
         <div className="source-tabs" role="tablist" aria-label="Sources">
+          {enabled.length > 1 && (
+            <button role="tab" aria-selected={all} className={all ? "on" : ""} onClick={() => set({ source: "all", tab: null })}>
+              <Icon name="search" size={16} /> All sources
+            </button>
+          )}
           {enabled.map((s) => (
-            <button key={s.id} role="tab" aria-selected={s.id === source.id} className={s.id === source.id ? "on" : ""}
+            <button key={s.id} role="tab" aria-selected={!all && s.id === source.id} className={!all && s.id === source.id ? "on" : ""}
               onClick={() => set({ source: String(s.id), q: null })}>
               <span className={`health-dot ${s.health}`} title={healthText(s)} /> {s.name}
             </button>
           ))}
         </div>
       </header>
+      {all ? (
+        <>
+          <div className="toolbar">
+            <form className="search" onSubmit={(e) => { e.preventDefault(); set({ q: input.trim() || null }); }}>
+              <Icon name="search" size={18} />
+              <input type="search" placeholder="Search every source" value={input} onChange={(e) => setInput(e.target.value)}
+                aria-label="Search every source" autoFocus />
+            </form>
+          </div>
+          {q ? <AllResults key={q} q={q} /> : <Empty title="Search every source at once">Results are grouped by source.</Empty>}
+        </>
+      ) : <>
       {source.health !== "ok" && (
         <div className="warn-box">
           {source.name} is having trouble, so some results may be missing. Last error: {source.last_error ?? "unknown"}
@@ -65,7 +83,54 @@ export default function BrowsePage() {
         </div>
       </div>
       <Results key={`${source.id}-${tab}-${q}`} source={source} tab={tab} q={q} />
+      </>}
     </div>
+  );
+}
+
+function AllResults({ q }: { q: string }) {
+  const res = useQuery({
+    queryKey: ["search-all", q],
+    queryFn: () => api<SourceResults[]>(`/search${qs({ q })}`),
+    staleTime: 5 * 60_000,
+  });
+  if (res.isLoading) return <Spinner />;
+  if (res.error) return <ErrorBox error={res.error} />;
+  return (
+    <div className="search-groups">
+      {res.data?.map((g) => (
+        <section key={g.source_id}>
+          <div className="panel-head">
+            <h2 className="section-title">{g.name} {!g.error && <span className="muted small">({g.items.length})</span>}</h2>
+            {g.items.length > 0 && <Link className="btn ghost small" to={`/browse?source=${g.source_id}&q=${encodeURIComponent(q)}`}>More from {g.name}</Link>}
+          </div>
+          {g.error ? <p className="error-text small">{g.error}</p>
+            : !g.items.length ? <p className="muted small">Nothing found.</p>
+            : <CardRow sourceId={g.source_id} items={g.items.slice(0, 12)} />}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function CardRow({ sourceId, items }: { sourceId: number; items: RemoteSeries[] }) {
+  return (
+    <div className="grid">
+      {items.map((s) => <Card key={s.remote_id} sourceId={sourceId} s={s} />)}
+    </div>
+  );
+}
+
+function Card({ sourceId, s }: { sourceId: number; s: RemoteSeries }) {
+  return (
+    <Link className="item-card" to={`/browse/${sourceId}/series?remote_id=${encodeURIComponent(s.remote_id)}`}>
+      <div className="cover-wrap">
+        <Cover url={s.cover_url} title={s.title} />
+        {s.series_id && <span className="on-server" title="Already on the server">✓</span>}
+      </div>
+      <div className="item-title" title={s.title}>{s.title}</div>
+      {s.author && <div className="item-sub">{s.author}</div>}
+    </Link>
   );
 }
 
@@ -90,19 +155,7 @@ function Results({ source, tab, q }: { source: SourceInfo; tab: Tab; q: string }
   if (!items.length) return <Empty title="Nothing found">{tab === "search" ? "Try other words." : ""}</Empty>;
   return (
     <>
-      <div className="grid">
-        {items.map((s) => (
-          <Link key={s.remote_id} className="item-card"
-            to={`/browse/${source.id}/series?remote_id=${encodeURIComponent(s.remote_id)}`}>
-            <div className="cover-wrap">
-              <Cover url={s.cover_url} title={s.title} />
-              {s.series_id && <span className="on-server" title="Already on the server">✓</span>}
-            </div>
-            <div className="item-title" title={s.title}>{s.title}</div>
-            {s.author && <div className="item-sub">{s.author}</div>}
-          </Link>
-        ))}
-      </div>
+      <CardRow sourceId={source.id} items={items} />
       <Sentinel onVisible={loadMore} active={!!list.hasNextPage} />
       {list.isFetchingNextPage && <Spinner />}
     </>

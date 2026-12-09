@@ -80,8 +80,10 @@ def add_series(db: DbSession, settings: Settings, source: SourceRow, detail: Ser
     return series
 
 
-def sync_chapters(db: DbSession, series: Series, source_id: int, chapters: list[ChapterInfo]) -> int:
-    """Add chapters the source has that we don't know yet. Returns how many are new."""
+def sync_chapters(db: DbSession, series: Series, source_id: int, chapters: list[ChapterInfo],
+                  created: list[Chapter] | None = None) -> int:
+    """Add chapters the source has that we don't know yet. Returns how many are new;
+    the new Chapter rows are appended to `created` when given."""
     known = set(db.scalars(select(ChapterSource.remote_id).where(ChapterSource.source_id == source_id)).all())
     new = 0
     for info in chapters:
@@ -101,6 +103,8 @@ def sync_chapters(db: DbSession, series: Series, source_id: int, chapters: list[
             db.add(chapter)
             db.flush()
             new += 1
+            if created is not None:
+                created.append(chapter)
         db.add(ChapterSource(chapter_id=chapter.id, source_id=source_id, remote_id=info.remote_id,
                              group_name=info.group, page_count=info.page_count, published_at=info.published_at))
         known.add(info.remote_id)

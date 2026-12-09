@@ -6,6 +6,7 @@ import { useAuth } from "../auth";
 import EditDialog from "../components/EditDialog";
 import { AddToFolder } from "../components/Folders";
 import LibraryButton from "../components/LibraryButton";
+import { SeriesSources } from "../components/SeriesSources";
 import { Cover, ErrorBox, Icon, Spinner } from "../components/ui";
 
 export default function SeriesPage() {
@@ -85,6 +86,18 @@ export default function SeriesPage() {
     }
   }
 
+  async function follow(on: boolean) {
+    setActionError(null);
+    try {
+      await api(`/series/${id}/follow`, { method: "PUT", body: { follow: on } });
+      qc.invalidateQueries({ queryKey: ["follow-status"] });
+      setNotice(on ? "Following: new chapters will be downloaded when they come out." : "Not following any more.");
+      refresh();
+    } catch (e) {
+      setActionError(e);
+    }
+  }
+
   async function deleteSeries() {
     if (!window.confirm(`Delete "${s.title}" and all its chapter files from the server, for everyone?`)) return;
     await api(`/series/${id}`, { method: "DELETE" });
@@ -113,6 +126,12 @@ export default function SeriesPage() {
               </Link>
             )}
             <LibraryButton kind="series" id={s.id} inLibrary={s.in_library} queryKey={["series", id]} />
+            {s.sources.length > 0 && (
+              <button className={`btn ${s.follow_new_chapters ? "on" : ""}`} aria-pressed={s.follow_new_chapters}
+                title="Check for new chapters on a timer and download them" onClick={() => follow(!s.follow_new_chapters)}>
+                <Icon name={s.follow_new_chapters ? "check" : "bell"} size={18} /> {s.follow_new_chapters ? "Following" : "Follow"}
+              </button>
+            )}
             <AddToFolder refItem={{ series_id: s.id }} />
             {user?.role === "admin" && (
               <>
@@ -132,7 +151,7 @@ export default function SeriesPage() {
               <span className="muted small">From {s.sources.map((x) => x.name).join(", ")}</span>
             </div>
           )}
-          {notice && <p className="ok">{notice} <Link to="/downloads">See downloads</Link></p>}
+          {notice && <p className="ok">{notice} {/queued/.test(notice) && <Link to="/downloads">See downloads</Link>}</p>}
           <ErrorBox error={actionError} />
           {s.summary && <p className="summary">{s.summary}</p>}
         </div>
@@ -182,6 +201,8 @@ export default function SeriesPage() {
           </li>
         ))}
       </ul>
+
+      {(s.sources.length > 0 || user?.role === "admin" || canDownload) && <SeriesSources series={s} onChange={refresh} />}
 
       {editing && (
         <EditDialog title="Edit series" onClose={() => setEditing(false)}

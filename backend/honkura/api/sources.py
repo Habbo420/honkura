@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import TypeVar
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 
 import anyio.from_thread
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -275,11 +275,10 @@ def source_image(source_id: int, request: Request, url: str = Query(..., max_len
                  _user: User = Depends(current_user), db: DbSession = Depends(get_db)):
     """Covers from the source, fetched by the server so browsers only ever talk to Honkura."""
     row = _source_or_404(db, source_id, _user)
-    cls = ADAPTERS.get(row.adapter)
-    parsed = urlparse(url)
-    if cls is None or parsed.scheme != "https" or parsed.hostname not in getattr(cls, "image_hosts", ()):
+    adapter = make_adapter(row, request.app.state.http)
+    if not adapter.allows_image(url):
         raise ApiError(400, "bad_image_url", "That image address is not allowed for this source.")
-    data = anyio.from_thread.run(lambda: make_adapter(row, request.app.state.http).fetch_cover(url))
+    data = anyio.from_thread.run(lambda: adapter.fetch_cover(url))
     ext = sniff_image(data) if data else None
     if ext is None:
         raise not_found("image")

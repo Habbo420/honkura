@@ -3,11 +3,11 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.6, Phase 2 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+**Status: 0.0.7, Phase 3 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
-and account management. Phase 2 adds online sources (MangaDex first): browse and search, add a series,
-download chapters to the server for offline reading, a Downloads page (pause, resume, retry, cancel),
-and source settings for admins (languages, content ratings, data saver, order).
+and account management. Online sources: MangaDex (official API) built in, plus Mihon-style extensions
+through Suwayomi-Server. Browse, search every source at once, download chapters for offline reading,
+follow series (new chapters are found on a timer and downloaded), and fallback sources per series.
 
 ## Run it for development (Fedora)
 
@@ -39,7 +39,8 @@ podman compose up -d        # or: docker compose up -d
 To get the best PDF -> EPUB conversion, set `WITH_CALIBRE: "true"` in `compose.yaml` before building.
 Without it, Honkura uses its own simpler converter (text only, no pictures).
 
-Back up two folders: `data/` (your files) and `db/` (the database).
+Back up two folders: `data/` (your files) and `db/` (the database). Also keep the `suwayomi`
+volume if you use extensions: series added from them are remembered by Suwayomi's ids.
 
 Forgot the admin password?
 
@@ -47,6 +48,26 @@ Forgot the admin password?
 .venv/bin/honkura reset-password NAME
 # in a container:  podman compose exec app honkura reset-password NAME
 ```
+
+## Mihon-style extensions (Suwayomi)
+
+`compose.yaml` also starts Suwayomi-Server, which runs Mihon-compatible extensions. Honkura talks to it;
+nobody uses Suwayomi's own website (it is turned off and not published on a port).
+
+1. In Honkura, open **Settings → Suwayomi**. The address is already `http://suwayomi:4567` in the container
+   setup (for development, run Suwayomi yourself and use `http://localhost:4567`).
+2. **Manage extensions → Repositories**: add a repository's index address (the same one Mihon uses).
+3. **Extensions**: install the ones you want.
+4. **Sources in Browse**: tick the sources (often one per language) that should appear in Browse.
+
+If an extension breaks, its source gets an amber dot in Browse after three failures in a row.
+
+## Following series and fallbacks
+
+- **Follow** on a series page: every few hours (Settings → New chapters, default 6) Honkura asks the
+  series' sources for new chapters and downloads them.
+- **Sources** on a series page: link the same series on another source as a fallback. When a download
+  fails, the Downloads page offers "Try from <other source>". Honkura never switches by itself.
 
 ## Network
 

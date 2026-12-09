@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, deviceName, type Page, type SourceInfo, type User } from "../api";
+import { Link } from "react-router-dom";
+import { api, deviceName, type Page, type ServerSettings, type SourceInfo, type SuwayomiStatus, type User } from "../api";
 import { useAuth } from "../auth";
 import { ErrorBox, Icon, Modal, Spinner } from "../components/ui";
 
@@ -18,6 +19,8 @@ export default function SettingsPage() {
       </section>
       {user?.role === "admin" && <UsersAdmin me={user} />}
       {user?.role === "admin" && <SourcesAdmin />}
+      {user?.role === "admin" && <SuwayomiAdmin />}
+      {user?.role === "admin" && <ChecksAdmin />}
       <section className="card">
         <h2>About</h2>
         <p className="muted">Honkura · <a href="/api/docs" target="_blank" rel="noreferrer">API documentation</a></p>
@@ -274,6 +277,97 @@ function SourcesAdmin() {
           })}
         </ul>
       )}
+    </section>
+  );
+}
+
+function useServerSettings() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["server-settings"], queryFn: () => api<ServerSettings>("/settings/server") });
+  async function save(body: Record<string, unknown>) {
+    const r = await api<ServerSettings>("/settings/server", { method: "PATCH", body });
+    qc.setQueryData(["server-settings"], r);
+    qc.invalidateQueries({ queryKey: ["suwayomi"] });
+    return r;
+  }
+  return { ...q, save };
+}
+
+function SuwayomiAdmin() {
+  const settings = useServerSettings();
+  const status = useQuery({ queryKey: ["suwayomi", "status"], queryFn: () => api<SuwayomiStatus>("/suwayomi/status") });
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setSaved(false);
+    const f = new FormData(e.currentTarget);
+    const body: Record<string, string> = { url: String(f.get("url") ?? ""), username: String(f.get("username") ?? "") };
+    const pw = String(f.get("password") ?? "");
+    if (pw || !body.username) body.password = pw;  // empty keeps the saved one, unless the login is removed
+    try {
+      await settings.save({ suwayomi: body });
+      setSaved(true);
+      (e.target as HTMLFormElement).reset();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  const sw = settings.data?.suwayomi;
+  return (
+    <section className="card">
+      <h2>Suwayomi (Mihon-style extensions)</h2>
+      <p className="muted small">Suwayomi-Server runs Mihon-compatible extensions for Honkura. It runs as its own program
+        (the suwayomi container in compose.yaml); people never use its own website.</p>
+      {status.data && (
+        <p className={status.data.reachable ? "ok" : "error-text"}>
+          {status.data.reachable ? `Connected to Suwayomi ${status.data.version}.` : status.data.configured ? `Not connected: ${status.data.error}` : "Not set up yet."}
+        </p>
+      )}
+      {settings.isLoading ? <Spinner /> : sw && (
+        <form className="stack" onSubmit={submit} key={`${sw.url}|${sw.username}`}>
+          <label>Address <input name="url" type="url" placeholder="http://suwayomi:4567" defaultValue={sw.url} /></label>
+          <label>User name <span className="muted small">(only if Suwayomi asks for a login)</span>
+            <input name="username" autoComplete="off" defaultValue={sw.username} /></label>
+          <label>Password <span className="muted small">{sw.password_set ? "(saved; leave empty to keep it)" : ""}</span>
+            <input name="password" type="password" autoComplete="new-password" /></label>
+          <div className="row">
+            <button className="btn primary small">Save</button>
+            {status.data?.reachable && <Link className="btn small" to="/settings/extensions">Manage extensions</Link>}
+          </div>
+          {saved && <p className="ok small">Saved.</p>}
+          <ErrorBox error={error} />
+        </form>
+      )}
+    </section>
+  );
+}
+
+function ChecksAdmin() {
+  const settings = useServerSettings();
+  const [error, setError] = useState<unknown>(null);
+  const hours = settings.data?.check_interval_hours;
+  const options = [0, 1, 3, 6, 12, 24];
+  return (
+    <section className="card">
+      <h2>New chapters</h2>
+      <p className="muted small">Series that someone follows are checked for new chapters on a timer, and new chapters are
+        downloaded for them.</p>
+      {hours !== undefined && (
+        <label>Check every{" "}
+          <select value={options.includes(hours) ? hours : "custom"} onChange={async (e) => {
+            setError(null);
+            try { await settings.save({ check_interval_hours: Number(e.target.value) }); } catch (err) { setError(err); }
+          }}>
+            {!options.includes(hours) && <option value="custom">{hours} hours</option>}
+            {options.map((h) => <option key={h} value={h}>{h === 0 ? "Never (off)" : h === 1 ? "hour" : `${h} hours`}</option>)}
+          </select>
+        </label>
+      )}
+      <ErrorBox error={error} />
     </section>
   );
 }

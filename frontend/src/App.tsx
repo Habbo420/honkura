@@ -11,6 +11,7 @@ import BrowsePage from "./pages/Browse";
 import SourceSeriesPage from "./pages/SourceSeries";
 import DownloadsPage from "./pages/Downloads";
 import SettingsPage from "./pages/Settings";
+import ExtensionsPage from "./pages/Extensions";
 
 // The readers pull in big libraries (EPUB and PDF engines), so load them only when needed.
 const MangaReader = lazy(() => import("./pages/MangaReader"));
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/browse/:sourceId/series" element={<SourceSeriesPage />} />
           <Route path="/downloads" element={<DownloadsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/extensions" element={<ExtensionsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

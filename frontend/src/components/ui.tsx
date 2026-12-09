@@ -24,6 +24,7 @@ const PATHS: Record<string, string> = {
   toc: "M4 6h16M4 12h10M4 18h13",
   text: "M5 6h14M12 6v13M8 19h8",
   convert: "M4 8h12l-3-3m3 13H4l3 3",
+  bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
 };
 
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {

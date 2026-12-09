@@ -14,6 +14,8 @@ from .config import Settings, get_settings
 from .convert import convert_handler
 from .db import Database, run_migrations
 from .downloader import download_handler
+from .follow import FollowChecker
+from .sources.suwayomi import configure_from_settings as configure_suwayomi
 from .jobs import JobRunner
 from .sources.base import new_client
 from .sources.registry import ensure_default_sources
@@ -41,14 +43,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db = db
         with db.SessionLocal() as s:
             ensure_default_sources(s)
+            configure_suwayomi(s, settings)
         app.state.http = new_client()
         jobs = JobRunner(settings, db.SessionLocal)
         jobs.register("convert", convert_handler, workers=1)
         jobs.register("download", download_handler, workers=2)
         jobs.resume()
         app.state.jobs = jobs
+        follow = FollowChecker(settings, db.SessionLocal, jobs)
+        if settings.background_checks:
+            follow.start()
+        app.state.follow = follow
         log.info("Honkura %s ready, data in %s", __version__, settings.data_dir.resolve())
         yield
+        if settings.background_checks:
+            follow.stop()
         jobs.shutdown()
         await app.state.http.aclose()
         db.engine.dispose()

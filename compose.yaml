@@ -13,6 +13,24 @@ services:
         required: false
     ports:
       - "8000:8000"
+    environment:
+      HONKURA_SUWAYOMI_URL: http://suwayomi:4567   # starting value; admins can change it in Settings
     volumes:
       - ./data:/data:Z   # books, manga, uploads - back this up
       - ./db:/db:Z       # the database - back this up
+
+  # Suwayomi-Server runs Mihon-style extensions for Honkura (Settings -> Extensions).
+  # It has no published port: only the app container can reach it, and its own web UI is off.
+  # Needs roughly 0.5-1 GB of memory. Remove this service if you only want MangaDex.
+  suwayomi:
+    image: ghcr.io/suwayomi/suwayomi-server:stable
+    restart: unless-stopped
+    environment:
+      WEB_UI_ENABLED: "false"
+      TZ: Etc/UTC
+    volumes:
+      # Keep this: Honkura remembers series by Suwayomi's ids, which live here.
+      - suwayomi:/home/suwayomi/.local/share/Tachidesk
+
+volumes:
+  suwayomi:

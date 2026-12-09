@@ -8,7 +8,8 @@ from honkura.main import create_app
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(data_dir=tmp_path / "data", db_dir=tmp_path / "db", frontend_dir=tmp_path / "nofrontend")
+    return Settings(data_dir=tmp_path / "data", db_dir=tmp_path / "db", frontend_dir=tmp_path / "nofrontend",
+                    background_checks=False)
 
 
 @pytest.fixture

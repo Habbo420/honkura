@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Job, type Page } from "../api";
+import { api, type CheckStatus, type Job, type Page } from "../api";
 import { Empty, ErrorBox, Spinner } from "../components/ui";
 
 const KIND_LABEL: Record<string, string> = { convert: "Convert PDF to EPUB", download: "Download", import: "Import" };
@@ -19,10 +19,26 @@ export default function DownloadsPage() {
     refetchInterval: (q) => (q.state.data?.items.some((j) => j.state === "queued" || j.state === "running") ? 1500 : 10_000),
   });
 
-  async function act(job: Job, action: "pause" | "resume" | "retry" | "cancel") {
+  const checks = useQuery({
+    queryKey: ["follow-status"],
+    queryFn: () => api<CheckStatus>("/follow/status"),
+    refetchInterval: (q) => (q.state.data?.running ? 2000 : 30_000),
+  });
+  async function checkNow() {
     setError(null);
     try {
-      await api(`/jobs/${job.id}/${action}`, { method: "POST" });
+      await api("/follow/check", { method: "POST" });
+      setTimeout(() => qc.invalidateQueries({ queryKey: ["follow-status"] }), 500);
+      setTimeout(() => qc.invalidateQueries({ queryKey: ["jobs"] }), 4000);
+    } catch (e) {
+      setError(e);
+    }
+  }
+
+  async function act(job: Job, action: "pause" | "resume" | "retry" | "cancel", sourceId?: number) {
+    setError(null);
+    try {
+      await api(`/jobs/${job.id}/${action}`, { method: "POST", body: sourceId ? { source_id: sourceId } : undefined });
       qc.invalidateQueries({ queryKey: ["jobs"] });
       if (job.series_id) qc.invalidateQueries({ queryKey: ["chapters", job.series_id] });
     } catch (e) {
@@ -53,6 +69,13 @@ export default function DownloadsPage() {
           {finished.length > 0 && <button className="btn ghost small" onClick={clear}>Clear finished</button>}
         </div>
       </div>
+      {checks.data && checks.data.followed > 0 && (
+        <p className="muted small check-line">
+          You follow {checks.data.followed} series.{" "}
+          {checks.data.interval_hours ? `New chapters are checked every ${checks.data.interval_hours === 1 ? "hour" : `${checks.data.interval_hours} hours`}.` : "Timed checks are turned off."}{" "}
+          {checks.data.running ? <span>Checking now…</span> : <button className="btn ghost small" onClick={checkNow}>Check now</button>}
+        </p>
+      )}
       <ErrorBox error={jobs.error ?? error} />
       {jobs.isLoading ? <Spinner /> : !items.length ? (
         <Empty title="Nothing here yet">Chapters you download from Browse and PDF conversions show up here with their progress.</Empty>
@@ -68,7 +91,7 @@ export default function DownloadsPage() {
   );
 }
 
-function JobList({ jobs, act }: { jobs: Job[]; act: (j: Job, a: "pause" | "resume" | "retry" | "cancel") => void }) {
+function JobList({ jobs, act }: { jobs: Job[]; act: (j: Job, a: "pause" | "resume" | "retry" | "cancel", sourceId?: number) => void }) {
   return (
     <ul className="jobs">
       {jobs.map((j) => (
@@ -79,7 +102,7 @@ function JobList({ jobs, act }: { jobs: Job[]; act: (j: Job, a: "pause" | "resum
             {j.series_id && <Link to={`/series/${j.series_id}`}>Open series</Link>}
             <span className={`state ${j.state}`}>{STATE_LABEL[j.state]}</span>
           </div>
-          {j.label && <p className="muted small">{KIND_LABEL[j.kind] ?? j.kind}</p>}
+          {j.label && <p className="muted small">{KIND_LABEL[j.kind] ?? j.kind}{j.source_name ? ` from ${j.source_name}` : ""}</p>}
           {(j.state === "running" || j.state === "queued" || j.state === "paused") && (
             <div className="progress"><div style={{ width: `${j.progress}%` }} /><span>{j.message} · {Math.round(j.progress)}%</span></div>
           )}
@@ -89,6 +112,9 @@ function JobList({ jobs, act }: { jobs: Job[]; act: (j: Job, a: "pause" | "resum
             {(j.state === "queued" || j.state === "running") && <button className="btn small" onClick={() => act(j, "pause")}>Pause</button>}
             {j.state === "paused" && <button className="btn small" onClick={() => act(j, "resume")}>Resume</button>}
             {(j.state === "failed" || j.state === "cancelled") && <button className="btn small" onClick={() => act(j, "retry")}>Retry</button>}
+            {j.state === "failed" && j.alternatives.map((a) => (
+              <button key={a.source_id} className="btn small primary" onClick={() => act(j, "retry", a.source_id)}>Try from {a.name}</button>
+            ))}
             {(j.state === "queued" || j.state === "running" || j.state === "paused") && <button className="btn ghost small danger" onClick={() => act(j, "cancel")}>Cancel</button>}
             <span className="muted small job-time">{new Date(j.created_at).toLocaleString()}</span>
           </div>

@@ -1,4 +1,4 @@
-"""Background jobs (conversions now; downloads later) and the PDF -> EPUB convert action."""
+"""Background jobs (conversions, downloads) and the PDF -> EPUB convert action."""
 
 import subprocess
 from datetime import datetime
@@ -13,10 +13,15 @@ from sqlalchemy.orm import Session as DbSession
 from ..deps import Paging, current_user, get_db, paging, require_permission
 from ..errors import ApiError, not_found
 from ..files.pdf2epub import calibre_path
-from ..models import Book, BookFile, Job, User, utcnow
+from ..models import Book, BookFile, ChapterSource, Job, Source, User, utcnow
 from ..schemas import Page
 
 router = APIRouter(tags=["jobs and conversion"])
+
+
+class Alternative(BaseModel):
+    source_id: int
+    name: str
 
 
 class JobOut(BaseModel):
@@ -31,6 +36,14 @@ class JobOut(BaseModel):
     error: str | None
     created_at: datetime
     finished_at: datetime | None
+    source_id: int | None = None  # downloads: the source it uses
+    source_name: str | None = None
+    # Failed downloads: other sources that have the same chapter. Offered, never used by itself.
+    alternatives: list[Alternative] = []
+
+
+class RetryIn(BaseModel):
+    source_id: int | None = None  # try a different source (one of the job's alternatives)
 
 
 class ConvertIn(BaseModel):
@@ -44,10 +57,29 @@ class Engines(BaseModel):
     builtin: bool = True
 
 
-def _out(job: Job) -> JobOut:
-    return JobOut(id=job.id, kind=job.kind, label=(job.params or {}).get("label"), state=job.state, book_id=job.book_id, series_id=job.series_id,
-                  progress=job.progress, message=job.message, error=job.error, created_at=job.created_at,
-                  finished_at=job.finished_at)
+def _alternatives(db: DbSession, job: Job) -> list[Alternative]:
+    params = job.params or {}
+    rows = db.execute(select(Source.id, Source.name).join(ChapterSource, ChapterSource.source_id == Source.id)
+                      .where(ChapterSource.chapter_id == params.get("chapter_id"), Source.enabled.is_(True),
+                             Source.id != params.get("source_id"))
+                      .order_by(Source.position, Source.id)).all()
+    return [Alternative(source_id=sid, name=name) for sid, name in rows]
+
+
+def _out(job: Job, db: DbSession | None = None) -> JobOut:
+    params = job.params or {}
+    source_id = params.get("source_id") if job.kind == "download" else None
+    source_name = None
+    alternatives: list[Alternative] = []
+    if db is not None and source_id is not None:
+        source = db.get(Source, source_id)
+        source_name = source.name if source else None
+        if job.state == "failed":
+            alternatives = _alternatives(db, job)
+    return JobOut(id=job.id, kind=job.kind, label=params.get("label"), state=job.state, book_id=job.book_id,
+                  series_id=job.series_id, progress=job.progress, message=job.message, error=job.error,
+                  created_at=job.created_at, finished_at=job.finished_at, source_id=source_id,
+                  source_name=source_name, alternatives=alternatives)
 
 
 @lru_cache(maxsize=1)
@@ -84,13 +116,13 @@ def convert_book(book_id: int, body: ConvertIn, request: Request, response: Resp
                                           Job.state.in_(("queued", "running"))))
     if running is not None:
         response.status_code = 200
-        return _out(running)
+        return _out(running, db)
     job = Job(user_id=user.id, kind="convert", book_id=book_id, params={"to": body.to, "engine": body.engine},
               message="Waiting to start")
     db.add(job)
     db.commit()
     request.app.state.jobs.submit(job.id)
-    return _out(job)
+    return _out(job, db)
 
 
 @router.get("/jobs", response_model=Page[JobOut])
@@ -106,7 +138,7 @@ def list_jobs(state: str | None = None, kind: str | None = None, p: Paging = Dep
         q = q.where(Job.kind == kind)
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     jobs = db.scalars(q.order_by(Job.id.desc()).offset(p.offset).limit(p.page_size)).all()
-    return Page(items=[_out(j) for j in jobs], page=p.page, page_size=p.page_size, total=total)
+    return Page(items=[_out(j, db) for j in jobs], page=p.page, page_size=p.page_size, total=total)
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
@@ -114,7 +146,7 @@ def get_job(job_id: int, user: User = Depends(current_user), db: DbSession = Dep
     job = db.get(Job, job_id)
     if job is None or (job.user_id != user.id and not user.is_admin):
         raise not_found("job")
-    return _out(job)
+    return _out(job, db)
 
 
 def _own_job(db: DbSession, user: User, job_id: int) -> Job:
@@ -138,7 +170,7 @@ def _change(db: DbSession, job: Job, allowed: tuple[str, ...], new_state: str, m
 def pause_job(job_id: int, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
     job = _own_job(db, user, job_id)
     _change(db, job, ("queued", "running"), "paused", "Paused")
-    return _out(job)
+    return _out(job, db)
 
 
 @router.post("/jobs/{job_id}/resume", response_model=JobOut)
@@ -146,25 +178,38 @@ def resume_job(job_id: int, request: Request, user: User = Depends(current_user)
     job = _own_job(db, user, job_id)
     _change(db, job, ("paused",), "queued", "Waiting to start")
     request.app.state.jobs.submit(job.id)
-    return _out(job)
+    return _out(job, db)
 
 
 @router.post("/jobs/{job_id}/retry", response_model=JobOut)
-def retry_job(job_id: int, request: Request, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+def retry_job(job_id: int, request: Request, body: RetryIn | None = None, user: User = Depends(current_user),
+              db: DbSession = Depends(get_db)):
+    """Run a failed or cancelled job again. Downloads can switch to another source that has the chapter."""
     job = _own_job(db, user, job_id)
+    if body is not None and body.source_id is not None:
+        params = dict(job.params or {})
+        if job.kind != "download":
+            raise ApiError(422, "invalid_input", "Only downloads can switch source.")
+        link = db.scalar(select(ChapterSource).where(ChapterSource.chapter_id == params.get("chapter_id"),
+                                                     ChapterSource.source_id == body.source_id))
+        source = db.get(Source, body.source_id)
+        if link is None or source is None or not source.enabled:
+            raise ApiError(409, "no_alternative", "That source doesn't have this chapter, or is turned off.")
+        params.update(source_id=source.id, remote_id=link.remote_id)
+        job.params = params
     _change(db, job, ("failed", "cancelled"), "queued", "Waiting to start")
     job.error = None
     job.finished_at = None
     db.commit()
     request.app.state.jobs.submit(job.id)
-    return _out(job)
+    return _out(job, db)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut)
 def cancel_job(job_id: int, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
     job = _own_job(db, user, job_id)
     _change(db, job, ("queued", "running", "paused"), "cancelled", "Cancelled")
-    return _out(job)
+    return _out(job, db)
 
 
 @router.delete("/jobs/finished", status_code=204)
