@@ -61,6 +61,10 @@ export default function LibraryPage() {
     queryKey: ["facets", scope, kind],
     queryFn: () => api<Facets>(`/library/facets${qs({ scope, kind: kind || undefined })}`),
   });
+  const titles = useQuery({
+    queryKey: ["titles", scope, kind],
+    queryFn: () => api<{ kind: "series" | "book"; id: number; title: string }[]>(`/library/titles${qs({ scope, kind: kind || undefined })}`),
+  });
   const folders = useFolders();
 
   // Come back to the same scroll position after opening a title.
@@ -88,6 +92,20 @@ export default function LibraryPage() {
           <button className="icon-btn" onClick={() => setShowPanel(false)} aria-label="Close filters"><Icon name="close" /></button>
         </div>
         <FolderTree selected={folder} onSelect={(id) => set({ folder: id ? String(id) : null })} />
+        {!!titles.data?.length && (
+          <details className="panel-section facet titles" open>
+            <summary><h3>Titles</h3><span className="count">{titles.data.length}</span></summary>
+            <ul>
+              {titles.data.map((t) => (
+                <li key={`${t.kind}-${t.id}`}>
+                  <Link to={t.kind === "series" ? `/series/${t.id}` : `/books/${t.id}`} title={t.title}>
+                    <span>{t.title}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {FACETS.map((f) => {
           const values = facets.data?.[f.key] ?? [];
           if (!values.length) return null;

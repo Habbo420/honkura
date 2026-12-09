@@ -393,3 +393,12 @@ def test_deleting_user_keeps_files(admin, make_user, settings):
     assert (settings.data_dir / "manga" / "Kept" / "c001.cbz").is_file()
     con = sqlite3.connect(settings.db_path)
     assert con.execute("SELECT count(*) FROM library_entry").fetchone()[0] == 0
+
+
+def test_titles_list(admin):
+    upload(admin, ("Zed Author - Zebra.epub", samples.epub(title="Zebra", authors=("Zed Author",))),
+           ("Apple Tale v01 c001.cbz", samples.cbz(2)))
+    titles = admin.get(f"{API}/library/titles").json()
+    assert [t["title"] for t in titles] == ["Apple Tale", "Zebra"]
+    assert [t["kind"] for t in titles] == ["series", "book"]
+    assert [t["title"] for t in admin.get(f"{API}/library/titles?kind=book").json()] == ["Zebra"]

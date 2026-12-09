@@ -3,6 +3,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -63,6 +64,24 @@ def library_facets(
 ):
     """Counts for the browse panel: authors, series, tags, formats, languages, publishers, ratings."""
     return catalog.facets(catalog.load_items(db, user.id, scope, kind))
+
+
+class TitleEntry(BaseModel):
+    kind: Literal["series", "book"]
+    id: int
+    title: str
+
+
+@router.get("/titles", response_model=list[TitleEntry])
+def library_titles(
+    scope: Scope = "library",
+    kind: KindQ | None = None,
+    user: User = Depends(current_user),
+    db: DbSession = Depends(get_db),
+):
+    """Every title A-Z, for the Titles list in the browse panel."""
+    items = catalog.sort_items(catalog.load_items(db, user.id, scope, kind), "title", None)
+    return [TitleEntry(kind=it["kind"], id=it["id"], title=it["title"]) for it in items]
 
 
 @router.post("", status_code=201)

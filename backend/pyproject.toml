@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "honkura"
-version = "0.0.9"
+version = "0.0.10"
 description = "Self-hosted manga and book reading server"
 requires-python = ">=3.12"
 dependencies = [
@@ -14,7 +14,7 @@ dependencies = [
     "alembic>=1.13",
     "argon2-cffi>=23.1",
     "pydantic-settings>=2.3",
-    "python-multipart>=0.0.9",
+    "python-multipart>=0.0.10",
     "pillow>=10",
     "rarfile>=4.1",
     "pdfminer.six>=20231228",
