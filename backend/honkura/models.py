@@ -342,3 +342,24 @@ class AppSetting(Base):
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class ImportInbox(Base):
+    """A downloaded file Honkura could not match confidently: waits for a person to say what it is (T4)."""
+
+    __tablename__ = "import_inbox"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"), index=True)
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("job.id", ondelete="SET NULL"))
+    path: Mapped[str] = mapped_column(String(1000))  # relative to data/, under inbox/
+    original_name: Mapped[str] = mapped_column(String(1000))
+    format: Mapped[str] = mapped_column(String(16))
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    guessed_title: Mapped[str | None] = mapped_column(String(500))
+    guessed_authors: Mapped[list] = mapped_column(JSON, default=list)
+    reason: Mapped[str | None] = mapped_column(String(1000))
+    candidates: Mapped[list] = mapped_column(JSON, default=list)  # online matches to pick from
+    state: Mapped[str] = mapped_column(String(16), default="pending")  # pending, imported, discarded
+    book_id: Mapped[int | None] = mapped_column(ForeignKey("book.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

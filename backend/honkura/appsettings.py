@@ -15,6 +15,15 @@ def defaults(settings: Settings) -> dict:
     return {
         "check_interval_hours": CHECK_INTERVAL_DEFAULT,
         "suwayomi": {"url": settings.suwayomi_url, "username": "", "password": ""},
+        "prowlarr": {"url": settings.prowlarr_url, "api_key": ""},
+        "qbittorrent": {
+            "url": settings.qbittorrent_url, "username": "admin", "password": "",
+            "category": "honkura",
+            "save_path": settings.torrent_save_path,  # as qBittorrent sees it; empty = qBittorrent's default
+            "path_from": "", "path_to": "",  # folder mapping when qBittorrent and Honkura see different paths
+            "only_book_files": True,  # skip extras in a torrent (scans, audio...) when it has book files
+            "remove_after_import": False,  # keep seeding by default
+        },
     }
 
 

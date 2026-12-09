@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, qs, type RemotePage, type RemoteSeries, type SourceInfo, type SourceResults } from "../api";
+import TorrentSearch from "../components/TorrentSearch";
 import { Cover, Empty, ErrorBox, Icon, Sentinel, Spinner } from "../components/ui";
 
 type Tab = "popular" | "latest" | "search";
@@ -11,7 +12,11 @@ export default function BrowsePage() {
   const [params, setParams] = useSearchParams();
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => api<SourceInfo[]>("/sources") });
   const enabled = (sources.data ?? []).filter((s) => s.enabled);
-  const all = params.get("source") === "all";
+  // Torrent search appears for people who may use it, once an admin has set Prowlarr and qBittorrent up.
+  const torrent = useQuery({ queryKey: ["torrents-available"], queryFn: () => api<{ enabled: boolean }>("/torrents/available"), retry: false });
+  const hasTorrents = !!torrent.data?.enabled;
+  const torrents = hasTorrents && (params.get("source") === "torrents" || !enabled.length);
+  const all = params.get("source") === "all" && enabled.length > 1;
   const sourceId = Number(params.get("source")) || enabled[0]?.id;
   const q = params.get("q") ?? "";
   const tab: Tab = q ? "search" : ((params.get("tab") as Tab) || "popular");
@@ -25,8 +30,8 @@ export default function BrowsePage() {
       return n;
     }, { replace: true });
 
-  if (sources.isLoading) return <Spinner />;
-  if (!enabled.length) {
+  if (sources.isLoading || torrent.isLoading) return <Spinner />;
+  if (!enabled.length && !hasTorrents) {
     return (
       <div className="page">
           <h1>Browse</h1>
@@ -47,14 +52,19 @@ export default function BrowsePage() {
             </button>
           )}
           {enabled.map((s) => (
-            <button key={s.id} role="tab" aria-selected={!all && s.id === source.id} className={!all && s.id === source.id ? "on" : ""}
+            <button key={s.id} role="tab" aria-selected={!all && !torrents && s.id === source.id} className={!all && !torrents && s.id === source.id ? "on" : ""}
               onClick={() => set({ source: String(s.id), q: null })}>
               <span className={`health-dot ${s.health}`} title={healthText(s)} /> {s.name}
             </button>
           ))}
+          {hasTorrents && (
+            <button role="tab" aria-selected={torrents} className={torrents ? "on" : ""} onClick={() => set({ source: "torrents", q: null })}>
+              <Icon name="download" size={16} /> Torrents
+            </button>
+          )}
         </div>
       </header>
-      {all ? (
+      {torrents ? <TorrentSearch /> : all ? (
         <>
           <div className="toolbar">
             <form className="search" onSubmit={(e) => { e.preventDefault(); set({ q: input.trim() || null }); }}>

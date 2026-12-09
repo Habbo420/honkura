@@ -19,6 +19,7 @@ from .sources.suwayomi import configure_from_settings as configure_suwayomi
 from .jobs import JobRunner
 from .sources.base import new_client
 from .sources.registry import ensure_default_sources
+from .torrents import torrent_handler
 from .storage import clean_tmp, ensure_layout
 
 log = logging.getLogger("honkura")
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         jobs = JobRunner(settings, db.SessionLocal)
         jobs.register("convert", convert_handler, workers=1)
         jobs.register("download", download_handler, workers=2)
+        jobs.register("torrent", torrent_handler, workers=8)
         jobs.resume()
         app.state.jobs = jobs
         follow = FollowChecker(settings, db.SessionLocal, jobs)

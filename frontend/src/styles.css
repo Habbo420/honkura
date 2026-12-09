@@ -376,3 +376,10 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
   .ext-list li > .row { margin-left: calc(40px + .75rem); }
 }
 .facet li a { color: inherit; text-decoration: none; }
+
+/* torrents and the import inbox */
+.torrent-list li .ext-text { min-width: 0; flex: 1; }
+.torrent-list li .ext-text strong { overflow-wrap: anywhere; }
+.inbox { margin-bottom: 1.5rem; }
+.inbox .row { flex-wrap: wrap; margin-top: .5rem; }
+.inbox .row input { flex: 1 1 10rem; min-width: 0; }

@@ -58,14 +58,17 @@ def import_file(
     user: User,
     series_title: str | None = None,
     series_id: int | None = None,
+    meta: BookInfo | None = None,
 ) -> ImportResult:
-    """Import one staged file. The staged file is always removed afterwards."""
+    """Import one staged file. The staged file is always removed afterwards.
+    `meta` (books only) overrides title and authors and fills in other missing details,
+    for example from an online lookup or a person in the Import inbox."""
     ext = Path(original_name).suffix.lower()
     try:
         if ext in COMIC_EXTS:
             return _import_comic(db, settings, staged, original_name, user, series_title, series_id)
         if ext in BOOK_EXTS:
-            return _import_book(db, settings, staged, original_name, user, ext.lstrip("."))
+            return _import_book(db, settings, staged, original_name, user, ext.lstrip("."), meta)
         return ImportResult(original_name, "failed",
                             "Unsupported file type. Use EPUB, PDF, CBZ or CBR.")
     except (ComicError, EpubError, ImportError_) as e:
@@ -209,7 +212,18 @@ def _title_author_from_name(name: str) -> tuple[str, list[str]]:
     return stem or "Untitled", []
 
 
-def _import_book(db, settings, staged, original_name, user, fmt: str) -> ImportResult:
+def _merge(info: BookInfo, meta: BookInfo) -> BookInfo:
+    """Title and authors from `meta` win; everything else only fills gaps (the file's own cover first)."""
+    return BookInfo(
+        title=meta.title or info.title, authors=meta.authors or info.authors,
+        language=info.language or meta.language, summary=info.summary or meta.summary,
+        publisher=info.publisher or meta.publisher, isbn=info.isbn or meta.isbn,
+        tags=info.tags or meta.tags, series_name=info.series_name or meta.series_name,
+        series_index=info.series_index if info.series_index is not None else meta.series_index,
+        rating=info.rating, cover=info.cover or meta.cover)
+
+
+def _import_book(db, settings, staged, original_name, user, fmt: str, meta: BookInfo | None = None) -> ImportResult:
     if fmt == "epub":
         info = read_epub(staged)
     else:
@@ -217,6 +231,8 @@ def _import_book(db, settings, staged, original_name, user, fmt: str) -> ImportR
             if not f.read(1024).lstrip().startswith(b"%PDF"):
                 raise ImportError_("This is not a PDF file.")
         info = BookInfo(cover=pdf_cover(staged))
+    if meta is not None:
+        info = _merge(info, meta)
 
     name_title, name_authors = _title_author_from_name(original_name)
     title = info.title or name_title

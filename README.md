@@ -3,7 +3,7 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.10, Phase 3 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+**Status: 0.0.11, Phase 4 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
 and account management. Online sources: MangaDex (official API) built in, plus Mihon-style extensions
 through Suwayomi-Server. Browse, search every source at once, download chapters for offline reading,
@@ -68,6 +68,25 @@ If an extension breaks, its source gets an amber dot in Browse after three failu
   series' sources for new chapters and downloads them.
 - **Sources** on a series page: link the same series on another source as a fallback. When a download
   fails, the Downloads page offers "Try from <other source>". Honkura never switches by itself.
+
+## Books through torrents (optional)
+
+Start the extra services with `podman compose --profile torrents up -d`. This adds Prowlarr (searches the
+indexers you add) and qBittorrent (downloads). Honkura ships with no indexers: add the ones you choose in
+Prowlarr (`http://localhost:9696`).
+
+1. Prowlarr: **Settings → General** has the API key. Add your indexers.
+2. qBittorrent (`http://localhost:8080`): the first login is `admin` with a one-time password shown in
+   `podman compose logs qbittorrent`. Set your own under **Options → Web UI**.
+3. Honkura **Settings → Torrents**: enter the API key and qBittorrent's password, then **Test connection**.
+4. **Users**: tick "Use torrents" for the people who may search (admins always can).
+5. **Browse → Torrents**: search, press **Download**. Progress is on the **Downloads** page. When it is done the
+   book is matched with Open Library and added to the library. Files it can't identify wait in the
+   **Import inbox** (top of Downloads): choose the right book, type the title, or discard.
+
+Finished files are linked (or copied) into the library, so qBittorrent keeps seeding; tick "Remove the torrent
+after importing" in Settings if you don't want that. If qBittorrent runs somewhere else, set the folder
+mapping under **Folders** in the same Settings card.
 
 ## Network
 

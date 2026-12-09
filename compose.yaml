@@ -15,6 +15,10 @@ services:
       - "8000:8000"
     environment:
       HONKURA_SUWAYOMI_URL: http://suwayomi:4567   # starting value; admins can change it in Settings
+      # Torrents (optional, see the "torrents" services below). Starting values; change them in Settings.
+      HONKURA_PROWLARR_URL: http://prowlarr:9696
+      HONKURA_QBITTORRENT_URL: http://qbittorrent:8080
+      HONKURA_TORRENT_SAVE_PATH: /data/staging/honkura   # qBittorrent saves here; the app sees the same folder
     volumes:
       - ./data:/data:Z   # books, manga, uploads - back this up
       - ./db:/db:Z       # the database - back this up
@@ -32,5 +36,38 @@ services:
       # Keep this: Honkura remembers series by Suwayomi's ids, which live here.
       - suwayomi:/home/suwayomi/.local/share/Tachidesk
 
+  # ---- Books through torrents (optional): start with   podman compose --profile torrents up -d
+  # Honkura ships with NO indexers. You add the ones you choose in Prowlarr (http://localhost:9696),
+  # and copy its API key into Honkura: Settings -> Torrents. Only use it for books you may legally download.
+  prowlarr:
+    profiles: ["torrents"]
+    image: lscr.io/linuxserver/prowlarr:latest
+    restart: unless-stopped
+    environment:
+      TZ: Etc/UTC
+    ports:
+      - "127.0.0.1:9696:9696"   # this machine only; reach it over Tailscale with an SSH tunnel if needed
+    volumes:
+      - prowlarr:/config
+
+  # qBittorrent downloads into data/staging, which the app container can also see. Finished files are
+  # linked or copied into the library, so the torrent can keep seeding. First start: the web login
+  # (admin) has a one-time password in `podman compose logs qbittorrent`; set your own in its web page
+  # (http://localhost:8080) under Options -> Web UI, then enter it in Honkura: Settings -> Torrents.
+  qbittorrent:
+    profiles: ["torrents"]
+    image: lscr.io/linuxserver/qbittorrent:latest
+    restart: unless-stopped
+    environment:
+      TZ: Etc/UTC
+      WEBUI_PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - qbittorrent:/config
+      - ./data/staging:/data/staging:Z
+
 volumes:
   suwayomi:
+  prowlarr:
+  qbittorrent:

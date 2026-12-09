@@ -173,8 +173,12 @@ def test_broken_source_fails_with_reason_and_goes_degraded(admin, fake):
     STATE.always_fail = False
     r = admin.post(f"{API}/jobs/{jobs[0]['id']}/retry")
     assert r.status_code == 200
-    time.sleep(0.2)
-    jobs = wait_jobs(admin)
+    end = time.time() + 20
+    while time.time() < end:  # the retried job finishes in the background
+        jobs = wait_jobs(admin)
+        if sum(j["state"] == "done" for j in jobs) == 1:
+            break
+        time.sleep(0.1)
     assert sum(j["state"] == "done" for j in jobs) == 1
     assert next(s for s in admin.get(f"{API}/sources").json() if s["id"] == fake)["health"] == "ok"
 

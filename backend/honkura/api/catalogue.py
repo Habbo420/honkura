@@ -88,9 +88,28 @@ class SuwayomiSettings(BaseModel):
     password_set: bool
 
 
+class ProwlarrSettings(BaseModel):
+    url: str
+    api_key_set: bool
+
+
+class QbitSettings(BaseModel):
+    url: str
+    username: str
+    password_set: bool
+    category: str
+    save_path: str
+    path_from: str
+    path_to: str
+    only_book_files: bool
+    remove_after_import: bool
+
+
 class ServerSettings(BaseModel):
     check_interval_hours: float
     suwayomi: SuwayomiSettings
+    prowlarr: ProwlarrSettings
+    qbittorrent: QbitSettings
 
 
 class SuwayomiIn(BaseModel):
@@ -99,16 +118,39 @@ class SuwayomiIn(BaseModel):
     password: str | None = Field(None, max_length=500)  # empty string clears it
 
 
+class ProwlarrIn(BaseModel):
+    url: str | None = Field(None, max_length=500)
+    api_key: str | None = Field(None, max_length=200)  # empty string clears it
+
+
+class QbitIn(BaseModel):
+    url: str | None = Field(None, max_length=500)
+    username: str | None = Field(None, max_length=200)
+    password: str | None = Field(None, max_length=500)
+    category: str | None = Field(None, max_length=100)
+    save_path: str | None = Field(None, max_length=1000)
+    path_from: str | None = Field(None, max_length=1000)
+    path_to: str | None = Field(None, max_length=1000)
+    only_book_files: bool | None = None
+    remove_after_import: bool | None = None
+
+
 class ServerSettingsIn(BaseModel):
     check_interval_hours: float | None = Field(None, ge=0, le=24 * 7)
     suwayomi: SuwayomiIn | None = None
+    prowlarr: ProwlarrIn | None = None
+    qbittorrent: QbitIn | None = None
 
 
 def _server_settings(db: DbSession, settings: Settings) -> ServerSettings:
     sw = appsettings.get(db, settings, "suwayomi")
+    pr = appsettings.get(db, settings, "prowlarr")
+    qb = appsettings.get(db, settings, "qbittorrent")
     return ServerSettings(
         check_interval_hours=appsettings.get(db, settings, "check_interval_hours"),
-        suwayomi=SuwayomiSettings(url=sw["url"], username=sw["username"], password_set=bool(sw["password"])))
+        suwayomi=SuwayomiSettings(url=sw["url"], username=sw["username"], password_set=bool(sw["password"])),
+        prowlarr=ProwlarrSettings(url=pr["url"], api_key_set=bool(pr["api_key"])),
+        qbittorrent=QbitSettings(**{k: v for k, v in qb.items() if k != "password"}, password_set=bool(qb["password"])))
 
 
 @router.get("/settings/server", response_model=ServerSettings)
@@ -134,6 +176,16 @@ def update_server_settings(body: ServerSettingsIn, _admin: User = Depends(requir
                 raise ApiError(422, "invalid_input", "The Suwayomi address must start with http:// or https://.")
             changes["url"] = url
         appsettings.put(db, "suwayomi", {**sw, **changes})
+    for key, model in (("prowlarr", body.prowlarr), ("qbittorrent", body.qbittorrent)):
+        if model is None:
+            continue
+        changes = model.model_dump(exclude_none=True)
+        if "url" in changes:
+            url = changes["url"].strip().rstrip("/")
+            if url and not url.startswith(("http://", "https://")):
+                raise ApiError(422, "invalid_input", "The address must start with http:// or https://.")
+            changes["url"] = url
+        appsettings.put(db, key, {**appsettings.get(db, settings, key), **changes})
     db.commit()
     suwayomi.configure_from_settings(db, settings)
     return _server_settings(db, settings)

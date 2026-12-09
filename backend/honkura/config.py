@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     # this is only the starting value (compose.yaml sets it to the suwayomi container).
     suwayomi_url: str = ""
 
+    # Prowlarr (torrent search) and qBittorrent (downloads). Starting values only; admins change
+    # them in Settings. compose.yaml fills these in when the torrent services are turned on.
+    prowlarr_url: str = ""
+    qbittorrent_url: str = ""
+    # Where qBittorrent should save Honkura's torrents, as qBittorrent sees the folder.
+    torrent_save_path: str = ""
+
     # Run the timed new-chapter checks. Tests turn this off and run the checks by hand.
     background_checks: bool = True
 

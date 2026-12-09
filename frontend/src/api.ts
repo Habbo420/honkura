@@ -260,6 +260,26 @@ export type CheckStatus = { interval_hours: number; running: boolean; followed: 
 export type ServerSettings = {
   check_interval_hours: number;
   suwayomi: { url: string; username: string; password_set: boolean };
+  prowlarr: { url: string; api_key_set: boolean };
+  qbittorrent: {
+    url: string; username: string; password_set: boolean; category: string; save_path: string;
+    path_from: string; path_to: string; only_book_files: boolean; remove_after_import: boolean;
+  };
+};
+
+export type ServiceStatus = { configured: boolean; reachable: boolean; version: string | null; error: string | null };
+export type TorrentStatus = { prowlarr: ServiceStatus; qbittorrent: ServiceStatus };
+export type Release = {
+  token: string; title: string; size: number; seeders: number | null; leechers: number | null;
+  indexer: string; published: string | null; categories: string[];
+};
+export type Candidate = {
+  key: string; title: string; subtitle: string | null; authors: string[]; year: number | null; cover_id: number | null;
+  isbn: string | null; language: string | null; subjects: string[]; score: number; cover_url: string | null;
+};
+export type InboxItem = {
+  id: number; original_name: string; format: string; size: number; guessed_title: string | null;
+  guessed_authors: string[]; reason: string | null; candidates: Candidate[]; created_at: string;
 };
 
 export type SuwayomiStatus = { configured: boolean; reachable: boolean; version: string | null; error: string | null };

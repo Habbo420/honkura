@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type CheckStatus, type Job, type Page } from "../api";
+import ImportInbox from "../components/ImportInbox";
 import { Empty, ErrorBox, Spinner } from "../components/ui";
 
-const KIND_LABEL: Record<string, string> = { convert: "Convert PDF to EPUB", download: "Download", import: "Import" };
+const KIND_LABEL: Record<string, string> = { convert: "Convert PDF to EPUB", download: "Download", torrent: "Torrent", import: "Import" };
 const STATE_LABEL: Record<Job["state"], string> = {
   queued: "Waiting", running: "Working", paused: "Paused", done: "Done", failed: "Failed", cancelled: "Cancelled",
 };
@@ -77,6 +78,7 @@ export default function DownloadsPage() {
         </p>
       )}
       <ErrorBox error={jobs.error ?? error} />
+      <ImportInbox />
       {jobs.isLoading ? <Spinner /> : !items.length ? (
         <Empty title="Nothing here yet">Chapters you download from Browse and PDF conversions show up here with their progress.</Empty>
       ) : (

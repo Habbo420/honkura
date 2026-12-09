@@ -5,6 +5,7 @@ long conversion never holds up downloads. Users can pause, resume, cancel and
 retry jobs; a running job notices within one step (for downloads: one page)."""
 
 import logging
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
@@ -39,11 +40,22 @@ class JobContext:
             s.commit()
 
     def check(self) -> None:
-        """Raise JobStopped if the user paused or cancelled this job."""
+        """Raise JobStopped if the user paused or cancelled this job, or the server is stopping
+        (then the job stays 'running' and is picked up again on the next start)."""
+        if self.runner.stopping.is_set():
+            raise JobStopped("server stopping")
         with self.runner.Session() as s:
             state = s.scalar(select(Job.state).where(Job.id == self.job_id))
         if state != "running":
             raise JobStopped(state or "deleted")
+
+    def state(self) -> str:
+        with self.runner.Session() as s:
+            return s.scalar(select(Job.state).where(Job.id == self.job_id)) or "deleted"
+
+    def sleep(self, seconds: float) -> None:
+        """Wait, but wake up at once when the server is stopping."""
+        self.runner.stopping.wait(seconds)
 
     # Older handlers take a plain progress function.
     def __call__(self, pct: float, message: str) -> None:
@@ -59,6 +71,7 @@ class JobRunner:
         self.Session = session_factory
         self.handlers: dict[str, Handler] = {}
         self.pools: dict[str, ThreadPoolExecutor] = {}
+        self.stopping = threading.Event()
 
     def register(self, kind: str, handler: Handler, workers: int = 1) -> None:
         self.handlers[kind] = handler
@@ -82,6 +95,7 @@ class JobRunner:
         pool.submit(self._run, job_id)
 
     def shutdown(self) -> None:
+        self.stopping.set()
         for pool in self.pools.values():
             pool.shutdown(wait=False, cancel_futures=True)
 

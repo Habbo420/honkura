@@ -44,9 +44,13 @@ def ensure_default_sources(db: DbSession) -> None:
         db.commit()
 
 
+_health_lock = threading.Lock()
+
+
 def record_health(session_factory, source_id: int, ok: bool, error: str | None = None) -> None:
-    """Remember whether the last call to a source worked."""
-    with session_factory() as db:
+    """Remember whether the last call to a source worked. Several download workers report at once,
+    so the read-then-write is done one at a time (otherwise two failures can count as one)."""
+    with _health_lock, session_factory() as db:
         row = db.get(SourceRow, source_id)
         if row is None:
             return

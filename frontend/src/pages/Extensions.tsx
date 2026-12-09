@@ -1,4 +1,18 @@
 import { useMemo, useState, type FormEvent } from "react";
+
+// "Hide 18+" is remembered in this browser. On by default.
+function useHideAdult(): [boolean, (v: boolean) => void] {
+  const [hide, set] = useState(() => localStorage.getItem("honkura.hideAdult") !== "false");
+  return [hide, (v) => { localStorage.setItem("honkura.hideAdult", String(v)); set(v); }];
+}
+
+function HideAdultToggle({ hide, set }: { hide: boolean; set: (v: boolean) => void }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={hide} onChange={(e) => set(e.target.checked)} /> Hide 18+
+    </label>
+  );
+}
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Extension, type SuwayomiSource, type SuwayomiStatus } from "../api";
@@ -47,14 +61,17 @@ function ExtensionList({ onSources }: { onSources: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [refresh, setRefresh] = useState(false);
+  const [hideAdult, setHideAdult] = useHideAdult();
   const list = useQuery({
     queryKey: ["suwayomi", "extensions", refresh],
     queryFn: () => api<Extension[]>(`/suwayomi/extensions${refresh ? "?refresh=true" : ""}`),
   });
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
-    return (list.data ?? []).filter((e) => !f || e.name.toLowerCase().includes(f) || e.lang.toLowerCase() === f);
-  }, [list.data, filter]);
+    return (list.data ?? []).filter((e) =>
+      (!f || e.name.toLowerCase().includes(f) || e.lang.toLowerCase() === f) &&
+      !(hideAdult && e.nsfw && !e.installed));  // an installed one always stays visible so it can be removed
+  }, [list.data, filter, hideAdult]);
 
   async function act(e: Extension, action: "install" | "update" | "uninstall") {
     if (action === "uninstall" && !window.confirm(`Remove ${e.name}? Its sources stop working until you install it again.`)) return;
@@ -79,6 +96,7 @@ function ExtensionList({ onSources }: { onSources: () => void }) {
           <Icon name="search" size={18} />
           <input type="search" placeholder="Filter by name or language code" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter extensions" />
         </div>
+        <HideAdultToggle hide={hideAdult} set={setHideAdult} />
         <button className="btn small" onClick={() => { setRefresh(true); qc.invalidateQueries({ queryKey: ["suwayomi", "extensions"] }); }}>
           Check repositories for updates
         </button>
@@ -134,10 +152,12 @@ function SourceList() {
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [hideAdult, setHideAdult] = useHideAdult();
   const list = useQuery({ queryKey: ["suwayomi", "sources"], queryFn: () => api<SuwayomiSource[]>("/suwayomi/sources") });
   const shown = (list.data ?? []).filter((s) => {
     const f = filter.trim().toLowerCase();
-    return !f || s.display_name.toLowerCase().includes(f) || s.lang.toLowerCase() === f;
+    return (!f || s.display_name.toLowerCase().includes(f) || s.lang.toLowerCase() === f) &&
+      !(hideAdult && s.nsfw && !s.source_id);  // one already in Browse stays visible
   });
 
   async function toggle(s: SuwayomiSource) {
@@ -164,6 +184,7 @@ function SourceList() {
           <Icon name="search" size={18} />
           <input type="search" placeholder="Filter by name or language code (en, es…)" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter sources" />
         </div>
+        <HideAdultToggle hide={hideAdult} set={setHideAdult} />
       </div>
       <ErrorBox error={list.error ?? error} />
       {list.isLoading ? <Spinner /> : !shown.length ? <Empty title="No sources">Install an extension first.</Empty> : (
