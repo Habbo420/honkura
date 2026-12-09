@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "honkura"
-version = "0.0.1"
+version = "0.0.2"
 description = "Self-hosted manga and book reading server"
 requires-python = ">=3.12"
 dependencies = [
@@ -15,6 +15,8 @@ dependencies = [
     "argon2-cffi>=23.1",
     "pydantic-settings>=2.3",
     "python-multipart>=0.0.9",
+    "pillow>=10",
+    "rarfile>=4.1",
 ]
 
 [project.optional-dependencies]

@@ -4,6 +4,10 @@ FROM docker.io/library/python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     HONKURA_DATA_DIR=/data HONKURA_DB_DIR=/db
 
+# unar unpacks CBR (RAR) comic files.
+RUN apt-get update && apt-get install -y --no-install-recommends unar \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY backend/ /app/backend/
 RUN pip install --no-cache-dir /app/backend \

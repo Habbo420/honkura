@@ -9,6 +9,7 @@ data/
   config/    app settings and the plugin folder
 """
 
+import shutil
 from pathlib import Path
 
 from .config import Settings
@@ -29,3 +30,12 @@ def data_path(settings: Settings, *parts: str) -> Path:
     if not path.is_relative_to(root):
         raise ValueError("path escapes the data folder")
     return path
+
+
+def clean_tmp(settings: Settings) -> None:
+    """Remove leftovers of interrupted uploads and imports. Called on start, before anything runs."""
+    for path in (settings.data_dir / "tmp").iterdir():
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)

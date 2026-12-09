@@ -3,8 +3,9 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.1, Phase 1 in progress.** Accounts and the server foundation work.
-The library, readers and the web app are coming next.
+**Status: 0.0.2, Phase 1 in progress.** The server side of accounts, library, uploads (EPUB, PDF, CBZ, CBR),
+folders, reading pages and progress sync works.
+The web app (library screens and the two readers) is next.
 
 ## Run it for development (Fedora)
 

@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # so the browser only sends the login cookie over an encrypted connection.
     secure_cookies: bool = False
 
+    # Largest single upload.
+    max_upload_mb: int = 4096
+
     # Built web app to serve at "/". Empty means: look for frontend/dist next to the backend.
     frontend_dir: Path | None = None
 

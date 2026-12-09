@@ -51,6 +51,8 @@ def install(app: FastAPI) -> None:
             loc = ".".join(str(p) for p in err.get("loc", []) if p not in ("body", "query", "path"))
             parts.append(f"{loc}: {err.get('msg')}" if loc else str(err.get("msg")))
         return JSONResponse(
-            {"code": "invalid_input", "message": "; ".join(parts) or "Invalid input.", "details": exc.errors()},
+            {"code": "invalid_input", "message": "; ".join(parts) or "Invalid input.",
+             "details": [{"loc": list(e.get("loc", [])), "msg": str(e.get("msg")), "type": e.get("type")}
+                         for e in exc.errors()]},
             status_code=422,
         )

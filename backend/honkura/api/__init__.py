@@ -1,8 +1,7 @@
 from fastapi import APIRouter
 
-from . import auth, health, users
+from . import auth, books, folders, health, library, progress, series, uploads, users
 
 api_router = APIRouter(prefix="/api/v1")
-api_router.include_router(health.router)
-api_router.include_router(auth.router)
-api_router.include_router(users.router)
+for module in (health, auth, users, library, series, books, progress, folders, uploads):
+    api_router.include_router(module.router)

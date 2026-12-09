@@ -1,6 +1,7 @@
 """Builds the web application."""
 
 import logging
+import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from . import __version__, errors
 from .api import api_router
 from .config import Settings, get_settings
 from .db import Database, run_migrations
-from .storage import ensure_layout
+from .storage import clean_tmp, ensure_layout
 
 log = logging.getLogger("honkura")
 
@@ -24,6 +25,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         ensure_layout(settings)
+        clean_tmp(settings)
+        # Big uploads are buffered on disk while they arrive. Keep that on the data disk,
+        # not in /tmp, which on Fedora lives in memory.
+        upload_tmp = settings.data_dir / "tmp" / "incoming"
+        upload_tmp.mkdir(exist_ok=True)
+        tempfile.tempdir = str(upload_tmp)
         db = Database(settings)
         run_migrations(db.engine)
         app.state.db = db
