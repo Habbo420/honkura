@@ -26,7 +26,7 @@ export default function SettingsPage() {
       {user?.role === "admin" && <BackupsAdmin />}
       <section className="card">
         <h2>About</h2>
-        <p className="muted">Honkura · <a href="/api/docs" target="_blank" rel="noreferrer">API documentation</a></p>
+        <p className="muted">Honkura · <a className="hit-link" href="/api/docs" target="_blank" rel="noreferrer">API documentation</a></p>
       </section>
     </div>
   );
@@ -129,14 +129,14 @@ function UsersAdmin({ me }: { me: User }) {
               {users.data?.items.map((u) => (
                 <tr key={u.id} className={u.disabled ? "disabled" : ""}>
                   <td>{u.username}{u.id === me.id && <span className="muted small"> (you)</span>}</td>
-                  <td><input type="checkbox" aria-label="Admin" checked={u.role === "admin"} onChange={(e) => update(u, { role: e.target.checked ? "admin" : "user" })} /></td>
+                  <td><label className="hit"><input type="checkbox" aria-label="Admin" checked={u.role === "admin"} onChange={(e) => update(u, { role: e.target.checked ? "admin" : "user" })} /></label></td>
                   {FLAGS.map((f) => (
                     <td key={f.key}>
-                      <input type="checkbox" aria-label={f.label} checked={u.role === "admin" || u[f.key]} disabled={u.role === "admin"}
-                        onChange={(e) => update(u, { [f.key]: e.target.checked })} />
+                      <label className="hit"><input type="checkbox" aria-label={f.label} checked={u.role === "admin" || u[f.key]} disabled={u.role === "admin"}
+                        onChange={(e) => update(u, { [f.key]: e.target.checked })} /></label>
                     </td>
                   ))}
-                  <td><input type="checkbox" aria-label="Active" checked={!u.disabled} onChange={(e) => update(u, { disabled: !e.target.checked })} /></td>
+                  <td><label className="hit"><input type="checkbox" aria-label="Active" checked={!u.disabled} onChange={(e) => update(u, { disabled: !e.target.checked })} /></label></td>
                   <td className="row-actions">
                     <button className="btn ghost small" onClick={() => resetPassword(u)}>Reset password</button>
                     {u.id !== me.id && <button className="btn ghost small danger" onClick={() => remove(u)}>Delete</button>}

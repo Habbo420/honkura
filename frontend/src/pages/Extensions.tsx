@@ -35,7 +35,7 @@ export default function ExtensionsPage() {
         <div className="warn-box">
           {status.data?.configured
             ? <>Can't reach Suwayomi: {status.data.error}</>
-            : <>Suwayomi isn't set up yet. Add its address under <Link to="/settings">Settings → Suwayomi</Link>.</>}
+            : <>Suwayomi isn't set up yet. Add its address under <Link className="hit-link" to="/settings">Settings → Suwayomi</Link>.</>}
         </div>
       ) : (
         <>

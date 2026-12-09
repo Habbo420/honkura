@@ -41,7 +41,7 @@ export function SaveSeries({ series, chapters }: { series: Series; chapters: Cha
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<[number, number] | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const ready = chapters.filter((c) => c.downloaded);
+  const ready = chapters.filter((c) => c.downloaded || c.downloadable);  // online ones are fetched from the source while saving
   if (!offlineSupported()) return <button className="btn ghost" disabled title={HELP}><Icon name="download" size={18} /> Save offline</button>;
   if (!ready.length && !saved) return null;
 
@@ -69,7 +69,7 @@ export function SaveSeries({ series, chapters }: { series: Series; chapters: Cha
         {open && (
           <div className="menu" role="menu">
             {unread.length > 0 && <button role="menuitem" onClick={() => save(unread)}>Next {unread.length} unread chapter{unread.length === 1 ? "" : "s"}</button>}
-            <button role="menuitem" onClick={() => save(byNumber)}>All {byNumber.length} chapters on the server</button>
+            <button role="menuitem" onClick={() => save(byNumber)}>All {byNumber.length} chapters</button>
             {saved && <button role="menuitem" className="danger" onClick={() => { setOpen(false); removeSaved(saved); }}>Remove from this device</button>}
           </div>
         )}

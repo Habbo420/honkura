@@ -396,3 +396,23 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
 .menu button { text-align: left; padding: .6rem .75rem; background: none; border: 0; border-radius: 8px; cursor: pointer; color: inherit; font: inherit; min-height: 44px; }
 .menu button:hover { background: rgba(127, 127, 127, .15); }
 .menu button.danger { color: #c92a2a; }
+
+/* Phones and tablets: every tap target at least 44 px (plan: touch targets) */
+.hit { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+@media (pointer: coarse), (max-width: 700px) {
+  .btn.small, .segmented button, .source-tabs button, summary, .icon-btn.small, label.toggle.small { min-height: 44px; }
+  .icon-btn.small { min-width: 44px; }
+  .chapters .pick { min-width: 24px; min-height: 24px; }
+  .empty a, .muted a, .check-line a { display: inline-block; padding: .6rem .2rem; }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .settings details summary, .facet summary { min-height: 44px; display: flex; align-items: center; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select { min-height: 44px; }
+  a.btn, a.hit-link, .muted > a[href^="/api"] { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (pointer: coarse), (max-width: 700px) { .file-chip { min-height: 44px; } }
+/* Narrow phones with six tabs: let the labels shrink instead of running together */
+@media (max-width: 420px) {
+  .tab { min-width: 0; font-size: .6rem; letter-spacing: -.01em; }
+  .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

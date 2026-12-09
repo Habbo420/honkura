@@ -1,11 +1,15 @@
 """Series page, chapter list, read marks and the manga page images (L3, L7, R1, R2)."""
 
 import shutil
+import threading
+import time
 import zipfile
+from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Response
+import anyio.from_thread
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert
@@ -15,9 +19,11 @@ from .. import catalog
 from ..config import Settings
 from ..deps import current_user, get_db, get_settings, require_admin
 from ..errors import ApiError, not_found
-from ..files.comics import MEDIA_TYPES, list_pages
+from ..files.comics import MEDIA_TYPES, list_pages, sniff_image
 from ..models import Chapter, ChapterRead, ChapterSource, Job, LibraryEntry, Progress, Series, SeriesSource, Source, User
 from ..schemas import ChapterDetail, ChapterOut, PageList, ReadMarkIn, SeriesOut, SeriesUpdateIn
+from ..sources.base import PageRef, SourceError
+from ..sources.registry import make_adapter, record_health
 from ..storage import data_path
 
 router = APIRouter(tags=["series and chapters"])
@@ -199,20 +205,90 @@ def _pages_for(chapter: Chapter, settings: Settings) -> tuple[Path, tuple[str, .
         raise ApiError(500, "file_broken", "The chapter file is missing or damaged.") from e
 
 
+# ---------- reading straight from a source, without downloading first ----------
+
+ONLINE_CACHE = "private, max-age=3600"
+_refs: "OrderedDict[int, tuple[float, int, list[PageRef]]]" = OrderedDict()  # chapter id -> (when, source id, pages)
+_refs_lock = threading.Lock()
+REFS_TTL = 15 * 60
+
+
+def _online_refs(request: Request, db: DbSession, chapter: Chapter) -> tuple[Source, list[PageRef]]:
+    """The page list of a chapter that is not on the server, from the first source that has it.
+    Kept for a few minutes so each page request does not ask the source again."""
+    with _refs_lock:
+        hit = _refs.get(chapter.id)
+    if hit and time.time() - hit[0] < REFS_TTL:
+        row = db.get(Source, hit[1])
+        if row is not None and row.enabled:
+            return row, hit[2]
+    rows = db.execute(
+        select(Source, ChapterSource).join(ChapterSource, ChapterSource.source_id == Source.id)
+        .outerjoin(SeriesSource, (SeriesSource.source_id == Source.id) & (SeriesSource.series_id == chapter.series_id))
+        .where(ChapterSource.chapter_id == chapter.id, Source.enabled.is_(True))
+        .order_by(SeriesSource.priority, Source.position, Source.id)).all()
+    if not rows:
+        raise ApiError(404, "not_available", "This chapter is not on the server and no source that is turned on has it.")
+    factory = request.app.state.db.SessionLocal
+    last: SourceError | None = None
+    for row, link in rows:
+        adapter = make_adapter(row, request.app.state.http)
+        try:
+            refs = anyio.from_thread.run(adapter.pages, link.remote_id)
+        except SourceError as e:
+            record_health(factory, row.id, False, str(e))
+            last = e
+            continue
+        if row.fail_count or row.health != "ok":
+            record_health(factory, row.id, True)
+        if not refs:
+            last = SourceError("The source has no pages for this chapter.")
+            continue
+        with _refs_lock:
+            _refs[chapter.id] = (time.time(), row.id, refs)
+            while len(_refs) > 300:
+                _refs.popitem(last=False)
+        return row, refs
+    raise ApiError(502, "source_error", str(last) if last else "The source has no pages for this chapter.")
+
+
+def _online_page(request: Request, db: DbSession, chapter: Chapter, n: int) -> Response:
+    row, refs = _online_refs(request, db, chapter)
+    if not 1 <= n <= len(refs):
+        raise not_found("page")
+    adapter = make_adapter(row, request.app.state.http)
+    try:
+        data = anyio.from_thread.run(adapter.fetch_page, refs[n - 1])
+    except SourceError as e:
+        record_health(request.app.state.db.SessionLocal, row.id, False, str(e))
+        raise ApiError(502, "source_error", str(e)) from e
+    ext = sniff_image(data)
+    if ext is None:
+        raise ApiError(502, "source_error", "The source sent something that is not an image.")
+    return Response(data, media_type=MEDIA_TYPES[ext], headers={"Cache-Control": ONLINE_CACHE})
+
+
 @router.get("/chapters/{chapter_id}/pages", response_model=PageList)
-def chapter_pages(chapter_id: int, _user: User = Depends(current_user), db: DbSession = Depends(get_db),
-                  settings: Settings = Depends(get_settings)):
+def chapter_pages(chapter_id: int, request: Request, _user: User = Depends(current_user),
+                  db: DbSession = Depends(get_db), settings: Settings = Depends(get_settings)):
     chapter = _chapter_or_404(db, chapter_id)
+    if chapter.file_path is None:  # not downloaded: read it from the source
+        _row, refs = _online_refs(request, db, chapter)
+        return PageList(chapter_id=chapter.id, count=len(refs),
+                        urls=[f"/api/v1/chapters/{chapter.id}/pages/{n}" for n in range(1, len(refs) + 1)])
     _path, names = _pages_for(chapter, settings)
     return PageList(chapter_id=chapter.id, count=len(names),
                     urls=[f"/api/v1/chapters/{chapter.id}/pages/{n}" for n in range(1, len(names) + 1)])
 
 
 @router.get("/chapters/{chapter_id}/pages/{n}")
-def chapter_page(chapter_id: int, n: int, _user: User = Depends(current_user), db: DbSession = Depends(get_db),
-                 settings: Settings = Depends(get_settings)):
-    """One page image (1 = first page), read straight out of the CBZ."""
+def chapter_page(chapter_id: int, n: int, request: Request, _user: User = Depends(current_user),
+                 db: DbSession = Depends(get_db), settings: Settings = Depends(get_settings)):
+    """One page image (1 = first page): out of the CBZ, or fetched from the source when the chapter
+    has not been downloaded."""
     chapter = _chapter_or_404(db, chapter_id)
+    if chapter.file_path is None:
+        return _online_page(request, db, chapter, n)
     path, names = _pages_for(chapter, settings)
     if not 1 <= n <= len(names):
         raise not_found("page")

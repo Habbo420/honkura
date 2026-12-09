@@ -96,6 +96,16 @@ class AddIn(BaseModel):
     remote_id: str = Field(min_length=1, max_length=500)
 
 
+class ReadIn(BaseModel):
+    remote_id: str = Field(min_length=1, max_length=500)  # the series
+    chapter_remote_id: str = Field(min_length=1, max_length=500)
+
+
+class ReadOut(BaseModel):
+    series_id: int
+    chapter_id: int
+
+
 class AddOut(BaseModel):
     series_id: int
     new_chapters: int
@@ -306,6 +316,36 @@ def add_from_source(source_id: int, body: AddIn, request: Request, user: User = 
     series = add_series(db, settings, row, detail, chapters, cover, user)
     count_after = len(db.scalars(select(Chapter.id).where(Chapter.series_id == series.id)).all())
     return AddOut(series_id=series.id, new_chapters=count_after - count_before)
+
+
+@router.post("/sources/{source_id}/read", response_model=ReadOut)
+def read_from_source(source_id: int, body: ReadIn, request: Request, user: User = Depends(current_user),
+                     db: DbSession = Depends(get_db), settings: Settings = Depends(get_settings)):
+    """Read a chapter from a source's preview page without adding the series to your library
+    and without downloading anything. The series is only recorded so reading progress has somewhere to live."""
+    row = _source_or_404(db, source_id, user)
+
+    def find() -> ReadOut | None:
+        hit = db.execute(select(Chapter.series_id, Chapter.id).join(ChapterSource, ChapterSource.chapter_id == Chapter.id)
+                         .where(ChapterSource.source_id == row.id, ChapterSource.remote_id == body.chapter_remote_id)).first()
+        return ReadOut(series_id=hit[0], chapter_id=hit[1]) if hit else None
+
+    known = find()
+    if known:
+        return known
+
+    async def fetch(a: Source):
+        detail = await a.series(body.remote_id)
+        chapters = await a.chapters(body.remote_id)
+        cover = await a.fetch_cover(detail.cover_url.replace(".512.jpg", "")) if detail.cover_url else None
+        return detail, chapters, cover
+
+    detail, chapters, cover = _call(request, row, fetch)
+    add_series(db, settings, row, detail, chapters, cover, user, library=False)
+    found = find()
+    if found is None:
+        raise ApiError(404, "not_found", "The source no longer lists that chapter.")
+    return found
 
 
 @router.post("/series/{series_id}/refresh", response_model=AddOut)

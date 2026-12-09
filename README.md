@@ -3,7 +3,7 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.13, Phase 5 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+**Status: 0.0.14, Phase 5 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
 and account management. Online sources: MangaDex (official API) built in, plus Mihon-style extensions
 through Suwayomi-Server. Browse, search every source at once, download chapters for offline reading,
@@ -61,6 +61,14 @@ nobody uses Suwayomi's own website (it is turned off and not published on a port
 4. **Sources in Browse**: tick the sources (often one per language) that should appear in Browse.
 
 If an extension breaks, its source gets an amber dot in Browse after three failures in a row.
+
+## Reading without downloading
+
+Downloading is optional. On a source's preview page every chapter has a **Read** button: the server fetches the pages
+from the source as you turn them, and nothing is added to your library or stored (the series is only noted so your
+place can be remembered). In a library series, chapters that are not downloaded yet can be opened too and say
+"read online"; use **Download** only for the ones you want to keep, read when the source is down, or save for offline.
+Reading online needs the source to be working, and your reading position and read marks work as usual.
 
 ## Following series and fallbacks
 
@@ -140,3 +148,13 @@ your Tailscale network and open `http://<server-name>:8000`.
 ## Legal
 
 Honkura ships with no piracy sources, indexers or scrapers. You are responsible for what you add.
+
+## Testing on phones
+
+`frontend/e2e/mobile.mjs` opens every main screen on emulated phones (iPhone 13, Pixel 7, iPhone SE) and fails if a
+page scrolls sideways, a tap target is under 44 px, or tapping the sides of the manga reader does not turn the page:
+
+```
+cd frontend && npm i --no-save playwright && npx playwright install chromium
+HONKURA_URL=http://127.0.0.1:8000 HONKURA_USER=name HONKURA_PASS=password node e2e/mobile.mjs
+```

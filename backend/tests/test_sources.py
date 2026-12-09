@@ -318,3 +318,57 @@ def test_jobs_survive_restart(settings, fake_adapter):
 
 
 assert ATTEMPTS == 3  # the plan: up to 3 attempts, then the job fails with the last error
+
+
+# ---------- reading without downloading ----------
+
+def test_read_a_chapter_without_downloading(admin, fake):
+    series_id = add(admin, fake)
+    chapters = admin.get(f"{API}/series/{series_id}/chapters").json()
+    assert not any(c["downloaded"] for c in chapters)
+    cid = chapters[0]["id"]
+    pages = admin.get(f"{API}/chapters/{cid}/pages")
+    assert pages.status_code == 200 and pages.json()["count"] == 4
+    img = admin.get(pages.json()["urls"][0])
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png" and img.content[:4] == b"\x89PNG"
+    assert admin.get(f"{API}/chapters/{cid}/pages/99").status_code == 404
+    # Nothing was stored: still not downloaded, and no download jobs exist.
+    assert not any(c["downloaded"] for c in admin.get(f"{API}/series/{series_id}/chapters").json())
+    assert admin.get(f"{API}/jobs?kind=download").json()["total"] == 0
+    # Reading still records progress and the read mark.
+    r = admin.put(f"{API}/progress/series/{series_id}", json={"device": "t", "chapter_id": cid, "page": 3, "percent": 75,
+                                                              "updated_at": "2030-01-01T00:00:00Z"})
+    assert r.status_code == 200, r.text
+
+
+def test_page_list_is_reused_and_bad_sources_report_errors(admin, fake):
+    series_id = add(admin, fake)
+    cid = admin.get(f"{API}/series/{series_id}/chapters").json()[0]["id"]
+    urls = admin.get(f"{API}/chapters/{cid}/pages").json()["urls"]
+    STATE.always_fail = True
+    r = admin.get(urls[0])
+    assert r.status_code == 502 and "503" in r.json()["message"]
+    STATE.always_fail = False
+    STATE.bad_image = True
+    assert admin.get(urls[1]).status_code == 502
+    STATE.bad_image = False
+    assert admin.get(urls[1]).status_code == 200
+
+
+def test_disabled_source_cannot_be_read(admin, fake):
+    series_id = add(admin, fake)
+    cid = admin.get(f"{API}/series/{series_id}/chapters").json()[0]["id"]
+    admin.patch(f"{API}/sources/{fake}", json={"enabled": False})
+    r = admin.get(f"{API}/chapters/{cid}/pages")
+    assert r.status_code == 404 and r.json()["code"] == "not_available"
+
+
+def test_read_from_preview_does_not_add_to_library(admin, fake):
+    r = admin.post(f"{API}/sources/{fake}/read", json={"remote_id": "s1", "chapter_remote_id": "c2"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert admin.get(f"{API}/library").json()["total"] == 0  # not in the library
+    assert admin.get(f"{API}/chapters/{out['chapter_id']}/pages").json()["count"] == 4
+    again = admin.post(f"{API}/sources/{fake}/read", json={"remote_id": "s1", "chapter_remote_id": "c2"}).json()
+    assert again == out  # known now: no second fetch of the series
+    assert admin.post(f"{API}/sources/{fake}/read", json={"remote_id": "s1", "chapter_remote_id": "nope"}).status_code == 404

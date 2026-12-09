@@ -36,9 +36,10 @@ def find_linked_series(db: DbSession, source_id: int, remote_id: str) -> Series 
 
 
 def add_series(db: DbSession, settings: Settings, source: SourceRow, detail: SeriesDetail,
-               chapters: list[ChapterInfo], cover: bytes | None, user: User) -> Series:
+               chapters: list[ChapterInfo], cover: bytes | None, user: User, library: bool = True) -> Series:
     """Create (or reuse) the series, link it to the source, store its chapter list,
-    and put it in the user's library. Nothing is downloaded yet."""
+    and (unless library=False, used for reading without adding) put it in the user's library.
+    Nothing is downloaded yet."""
     series = find_linked_series(db, source.id, detail.remote_id)
     if series is None:
         # Same title already on the server (for example uploaded by hand)? Link that one.
@@ -73,8 +74,8 @@ def add_series(db: DbSession, settings: Settings, source: SourceRow, detail: Ser
         if save_cover(cover, target):
             series.cover_path = f"{series.folder_path}/cover.jpg"
 
-    if db.scalar(select(LibraryEntry.id).where(LibraryEntry.user_id == user.id,
-                                               LibraryEntry.series_id == series.id)) is None:
+    if library and db.scalar(select(LibraryEntry.id).where(LibraryEntry.user_id == user.id,
+                                                           LibraryEntry.series_id == series.id)) is None:
         db.add(LibraryEntry(user_id=user.id, series_id=series.id))
     db.commit()
     return series

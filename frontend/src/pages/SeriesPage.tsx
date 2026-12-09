@@ -34,7 +34,7 @@ export default function SeriesPage() {
   if (series.error || !series.data) return <ErrorBox error={series.error ?? "Not found"} />;
   const s = series.data;
   const list = chapters.data ?? [];
-  const readable = list.filter((c) => c.downloaded);
+  const readable = list.filter((c) => c.downloaded || c.downloadable);  // not downloaded = read from the source
 
   // Continue where you stopped (any device), else the first unread chapter.
   const latest = progress.data?.latest;
@@ -170,12 +170,14 @@ export default function SeriesPage() {
       <ul className="chapters">
         {shown.map((c) => (
           <li key={c.id} className={c.read ? "read" : ""}>
-            {c.downloaded ? (
+            {c.downloaded || c.downloadable ? (
               <Link to={`/read/chapter/${c.id}${c.last_page && !c.read ? `?page=${c.last_page}` : ""}`} className="chapter-link">
                 <span className="ch-num">Chapter {formatNumber(c.number)}</span>
                 {c.title && <span className="ch-title">{c.title}</span>}
                 <span className="muted small">
-                  {[c.language?.toUpperCase(), c.page_count ? `${c.page_count} pages` : null, formatSize(c.size),
+                  {[c.language?.toUpperCase(), c.downloaded ? null : c.group, c.page_count ? `${c.page_count} pages` : null, formatSize(c.size),
+                    c.downloaded ? null : c.download_state === "queued" ? "waiting to download" : c.download_state === "running" ? "downloading…"
+                      : c.download_state === "paused" ? "download paused" : c.download_state === "failed" ? "download failed" : "read online",
                     c.last_page && !c.read ? `stopped at page ${c.last_page}` : null].filter(Boolean).join(" · ")}
                 </span>
               </Link>
@@ -183,12 +185,7 @@ export default function SeriesPage() {
               <span className="chapter-link disabled">
                 <span className="ch-num">Chapter {formatNumber(c.number)}</span>
                 {c.title && <span className="ch-title">{c.title}</span>}
-                <span className="muted small">
-                  {[c.language?.toUpperCase(), c.group,
-                    c.download_state === "queued" ? "waiting to download" : c.download_state === "running" ? "downloading…"
-                      : c.download_state === "paused" ? "download paused" : c.download_state === "failed" ? "download failed" : "not on the server"]
-                    .filter(Boolean).join(" · ")}
-                </span>
+                <span className="muted small">{[c.language?.toUpperCase(), "not on the server"].filter(Boolean).join(" · ")}</span>
               </span>
             )}
             {!c.downloaded && c.downloadable && canDownload && (!c.download_state || c.download_state === "failed") && (

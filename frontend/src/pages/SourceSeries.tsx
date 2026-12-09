@@ -63,6 +63,17 @@ export default function SourceSeriesPage() {
   }
 
   const missing = d.chapters.filter((c) => !c.downloaded);
+
+  // Read without adding or downloading: the server fetches the pages from the source as you go.
+  async function readNow(c: { remote_id: string; chapter_id: number | null }) {
+    setError(null);
+    try {
+      const id = c.chapter_id ?? (await api<{ chapter_id: number }>(`/sources/${sourceId}/read`, { body: { remote_id: remoteId, chapter_remote_id: c.remote_id } })).chapter_id;
+      navigate(`/read/chapter/${id}`);
+    } catch (e) {
+      setError(e);
+    }
+  }
   return (
     <div className="detail">
       <button className="btn ghost back" onClick={() => navigate(-1)}><Icon name="back" size={18} /> Back</button>
@@ -114,6 +125,7 @@ export default function SourceSeriesPage() {
                     .filter(Boolean).join(" · ")}
                 </span>
               </span>
+              <button className="btn small" onClick={() => readNow(c)}>Read</button>
             </li>
           ))}
         </ul>
