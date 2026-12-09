@@ -12,18 +12,13 @@ import SourceSeriesPage from "./pages/SourceSeries";
 import DownloadsPage from "./pages/Downloads";
 import SettingsPage from "./pages/Settings";
 import ExtensionsPage from "./pages/Extensions";
-import OfflinePage from "./pages/Offline";
-import { useOnline } from "./offline";
+const TorrentsPage = lazy(() => import("./pages/Torrents"));
 
 // The readers pull in big libraries (EPUB and PDF engines), so load them only when needed.
 const ChapterReader = lazy(() => import("./pages/ChapterReader"));
 const BookReader = lazy(() => import("./pages/BookReader"));
 const PdfReader = lazy(() => import("./pages/PdfReader"));
 
-/** The library, or (with no connection) the titles saved on this device. */
-function Home() {
-  return useOnline() ? <LibraryPage /> : <Navigate to="/offline" replace />;
-}
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -37,7 +32,7 @@ export default function App() {
         <Route path="/read/book/:bookId" element={<BookReader />} />
         <Route path="/read/pdf/:bookId" element={<PdfReader />} />
         <Route element={<Layout />}>
-          <Route index element={<Home />} />
+          <Route index element={<LibraryPage />} />
           <Route path="/series/:id" element={<SeriesPage />} />
           <Route path="/books/:id" element={<BookPage />} />
           <Route path="/browse" element={<BrowsePage />} />
@@ -45,7 +40,8 @@ export default function App() {
           <Route path="/downloads" element={<DownloadsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/extensions" element={<ExtensionsPage />} />
-          <Route path="/offline" element={<OfflinePage />} />
+          <Route path="/torrents" element={<TorrentsPage />} />
+          <Route path="/offline" element={<Navigate to="/" replace />} />
           <Route path="/browse/extensions" element={<Navigate to="/extensions" replace />} />
           <Route path="/settings/extensions" element={<Navigate to="/extensions" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

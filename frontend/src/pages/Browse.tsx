@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, qs, type Website, type RemotePage, type RemoteSeries, type SourceInfo, type SourceResults } from "../api";
-import TorrentSearch from "../components/TorrentSearch";
 import { AddWebsite, WebsiteView } from "../components/Websites";
 import { useAuth } from "../auth";
 import { Cover, Empty, ErrorBox, Icon, Sentinel, Spinner } from "../components/ui";
@@ -23,7 +22,6 @@ export default function BrowsePage() {
   const site = sites.find((w) => params.get("source") === `site-${w.id}`);
   const canEditSites = user?.role === "admin" || !!user?.can_add_sources;
   const [adding, setAdding] = useState(false);
-  const torrents = !site && hasTorrents && (params.get("source") === "torrents" || (!enabled.length && !sites.length));
   const all = params.get("source") === "all" && enabled.length > 1;
   const sourceId = Number(params.get("source")) || enabled[0]?.id;
   const q = params.get("q") ?? "";
@@ -48,7 +46,7 @@ export default function BrowsePage() {
     );
   }
   const source = enabled.find((s) => s.id === sourceId) ?? enabled[0];
-  const onSource = !all && !torrents && !site && !!source;
+  const onSource = !all && !site && !!source;
 
   return (
     <div className="browse">
@@ -72,18 +70,13 @@ export default function BrowsePage() {
               <Icon name="compass" size={16} /> {w.name}
             </button>
           ))}
-          {hasTorrents && (
-            <button role="tab" aria-selected={torrents} className={torrents ? "on" : ""} onClick={() => set({ source: "torrents", q: null })}>
-              <Icon name="download" size={16} /> Torrents
-            </button>
-          )}
           {canEditSites && <button role="tab" aria-selected={false} onClick={() => setAdding(true)} title="Add a website">
             <Icon name="plus" size={16} /> Website
           </button>}
         </div>
       </header>
       {adding && <AddWebsite onClose={() => setAdding(false)} />}
-      {site ? <WebsiteView key={site.id} site={site} torrents={hasTorrents} canEdit={canEditSites} /> : torrents ? <TorrentSearch search={!!torrent.data?.search} /> : !source ? (
+      {site ? <WebsiteView key={site.id} site={site} torrents={hasTorrents} canEdit={canEditSites} /> : !source ? (
         <Empty title="Nothing to browse yet">Add a website with “+ Website”, or ask an admin to turn on sources under Extensions.</Empty>
       ) : all ? (
         <>

@@ -58,7 +58,7 @@ for (const phone of PHONES) {
   const series = lib.items.find((i) => i.kind === "series");
   const book = lib.items.find((i) => i.kind === "book");
   const sites = await api("/websites");
-  const pages = [["library", "/"], ["browse", "/browse"], ...(sites.length ? [["website", `/browse?source=site-${sites[0].id}`]] : []), ["downloads", "/downloads"], ["saved", "/offline"], ["settings", "/settings"], ["extensions", "/extensions"]];
+  const pages = [["library", "/"], ["browse", "/browse"], ...(sites.length ? [["website", `/browse?source=site-${sites[0].id}`]] : []), ["downloads", "/downloads"], ["torrents", "/torrents"], ["settings", "/settings"], ["extensions", "/extensions"]];
   if (series) pages.push(["series", `/series/${series.id}`]);
   if (book) pages.push(["book", `/books/${book.id}`]);
   for (const [name, path] of pages) {

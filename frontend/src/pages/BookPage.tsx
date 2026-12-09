@@ -5,7 +5,6 @@ import { api, formatNumber, formatSize, type Book, type Job, type Page, type Pro
 import { useAuth } from "../auth";
 import EditDialog from "../components/EditDialog";
 import { AddToFolder } from "../components/Folders";
-import { SaveBook } from "../components/SaveOffline";
 import LibraryButton from "../components/LibraryButton";
 import { Cover, ErrorBox, Icon, Spinner } from "../components/ui";
 
@@ -65,7 +64,6 @@ export default function BookPage() {
                 <Icon name="book" size={18} /> {formats.includes("epub") ? "Read PDF" : readLabel}
               </Link>
             )}
-            <SaveBook book={b} />
             <LibraryButton kind="book" id={b.id} inLibrary={b.in_library} queryKey={["book", id]} />
             <AddToFolder refItem={{ book_id: b.id }} />
             {user?.role === "admin" && (

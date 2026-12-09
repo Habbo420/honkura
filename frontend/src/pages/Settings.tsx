@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { formatSize, api, deviceName, type Page, type ServerSettings, type SourceInfo, type SuwayomiStatus, type TorrentStatus, type BackupInfo, type User } from "../api";
+import { formatSize, api, deviceName, type Page, type ServerSettings, type SourceInfo, type SuwayomiStatus, type BackupInfo, type User } from "../api";
 import { useAuth } from "../auth";
 import { ErrorBox, Icon, Modal, Spinner } from "../components/ui";
 
@@ -22,7 +22,6 @@ export default function SettingsPage() {
       <ReaderApps />
       {user?.role === "admin" && <SuwayomiAdmin />}
       {user?.role === "admin" && <ChecksAdmin />}
-      {user?.role === "admin" && <TorrentsAdmin />}
       {user?.role === "admin" && <BackupsAdmin />}
       <section className="card">
         <h2>About</h2>
@@ -371,93 +370,6 @@ function ChecksAdmin() {
         </label>
       )}
       <ErrorBox error={error} />
-    </section>
-  );
-}
-
-function TorrentsAdmin() {
-  const settings = useServerSettings();
-  const [status, setStatus] = useState<TorrentStatus | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [saved, setSaved] = useState(false);
-  const [testing, setTesting] = useState(false);
-
-  async function test() {
-    setTesting(true);
-    setError(null);
-    try { setStatus(await api<TorrentStatus>("/torrents/status")); } catch (e) { setError(e); } finally { setTesting(false); }
-  }
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setSaved(false);
-    const f = new FormData(e.currentTarget);
-    const text = (k: string) => String(f.get(k) ?? "");
-    const prowlarr: Record<string, string> = { url: text("p_url") };
-    if (text("p_key")) prowlarr.api_key = text("p_key");  // empty keeps the saved key
-    const qbit: Record<string, unknown> = {
-      engine: text("q_engine"), url: text("q_url"), username: text("q_user"), save_path: text("save_path"), path_from: text("path_from"), path_to: text("path_to"),
-      only_book_files: f.get("only_book_files") === "on", remove_after_import: f.get("remove_after_import") === "on",
-    };
-    if (text("q_pass")) qbit.password = text("q_pass");
-    try {
-      await settings.save({ prowlarr, qbittorrent: qbit });
-      setSaved(true);
-      (e.target as HTMLFormElement).querySelectorAll<HTMLInputElement>("input[type=password]").forEach((i) => (i.value = ""));
-      test();
-    } catch (err) {
-      setError(err);
-    }
-  }
-  const dot = (s: { reachable: boolean; configured: boolean; version: string | null; error: string | null }, name: string) => (
-    <p className={s.reachable ? "ok small" : "error-text small"}>
-      {s.reachable ? `${name} ${s.version}: connected.` : s.configured ? `${name}: ${s.error}` : `${name}: not set up yet.`}
-    </p>
-  );
-
-  const p = settings.data?.prowlarr, q = settings.data?.qbittorrent;
-  return (
-    <section className="card">
-      <h2>Torrent downloads</h2>
-      <p className="muted small">To download a torrent, open one of your website tabs in Browse, copy a magnet link (or save a
-        .torrent file) and paste it into the box there. A download program called Transmission (free, open source, no account) does the actual downloading in the
-        background; Honkura then adds the finished book to your library, and anything it can't identify waits in the Import inbox
-        on the Downloads page. Turn it on per person with "Use torrents" under Users.</p>
-      <details>
-        <summary>Connection details (normally nothing to change)</summary>
-      {settings.isLoading ? <Spinner /> : p && q && (
-        <form className="stack" onSubmit={submit} key={JSON.stringify([p, { ...q }])}>
-          <label>Download program
-            <select name="q_engine" defaultValue={q.engine}>
-              <option value="transmission">Transmission (no account needed)</option>
-              <option value="qbittorrent">qBittorrent (needs a login)</option>
-            </select></label>
-          <label>Its address <input name="q_url" type="url" placeholder="http://transmission:9091" defaultValue={q.url} /></label>
-          <label>User name <span className="muted small">(leave empty if it has none)</span> <input name="q_user" autoComplete="off" defaultValue={q.username} /></label>
-          <label>Password <span className="muted small">{q.password_set ? "(saved; leave empty to keep it)" : ""}</span>
-            <input name="q_pass" type="password" autoComplete="new-password" /></label>
-          <p className="muted small">Optional: Prowlarr lets you search for books by name instead of pasting links. Leave empty if you don't use it.</p>
-          <label>Prowlarr address <input name="p_url" type="url" placeholder="http://prowlarr:9696" defaultValue={p.url} /></label>
-          <label>Prowlarr API key <span className="muted small">{p.api_key_set ? "(saved; leave empty to keep it)" : "(Prowlarr → Settings → General)"}</span>
-            <input name="p_key" type="password" autoComplete="new-password" /></label>
-          <details>
-            <summary>Folders (only if the download program sees them under a different path)</summary>
-            <label>Download folder, as the download program sees it <input name="save_path" defaultValue={q.save_path} placeholder="/data/staging" /></label>
-            <label>Its path starts with <input name="path_from" defaultValue={q.path_from} placeholder="/data/staging" /></label>
-            <label>…which is, for Honkura <input name="path_to" defaultValue={q.path_to} placeholder="/data/staging" /></label>
-          </details>
-          <label className="toggle"><input type="checkbox" name="only_book_files" defaultChecked={q.only_book_files} /> Download only the book files (skip scans, audio and extras)</label>
-          <label className="toggle"><input type="checkbox" name="remove_after_import" defaultChecked={q.remove_after_import} /> Remove the torrent and its files after importing (stops seeding)</label>
-          <div className="row">
-            <button className="btn primary small">Save</button>
-            <button type="button" className="btn small" onClick={test} disabled={testing}>{testing ? "Testing…" : "Test connection"}</button>
-          </div>
-          {saved && <p className="ok small">Saved.</p>}
-          {status && <>{dot(status.prowlarr, "Prowlarr")}{dot(status.qbittorrent, "Download program")}</>}
-          <ErrorBox error={error} />
-        </form>
-      )}
-      </details>
     </section>
   );
 }
