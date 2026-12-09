@@ -1,0 +1,64 @@
+"""Builds the web application."""
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
+
+from . import __version__, errors
+from .api import api_router
+from .config import Settings, get_settings
+from .db import Database, run_migrations
+from .storage import ensure_layout
+
+log = logging.getLogger("honkura")
+
+DEFAULT_FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        ensure_layout(settings)
+        db = Database(settings)
+        run_migrations(db.engine)
+        app.state.db = db
+        log.info("Honkura %s ready, data in %s", __version__, settings.data_dir.resolve())
+        yield
+        db.engine.dispose()
+
+    app = FastAPI(title="Honkura", version=__version__, lifespan=lifespan,
+                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+    app.state.settings = settings
+    errors.install(app)
+    app.include_router(api_router)
+
+    @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+    def api_not_found(rest: str):
+        return JSONResponse({"code": "not_found", "message": "No such API endpoint."}, status_code=404)
+
+    _mount_frontend(app, settings.frontend_dir or DEFAULT_FRONTEND)
+    return app
+
+
+def _mount_frontend(app: FastAPI, dist: Path) -> None:
+    """Serve the built web app. Unknown paths get index.html so the app's own routing works."""
+    dist = dist.resolve()
+    index = dist / "index.html"
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str):
+        if not index.exists():
+            return JSONResponse(
+                {"code": "no_frontend", "message": "The web app is not built yet. API docs: /api/docs"},
+                status_code=404,
+            )
+        target = (dist / path).resolve()
+        if path and target.is_relative_to(dist) and target.is_file():
+            cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
+            return FileResponse(target, headers={"Cache-Control": cache})
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})

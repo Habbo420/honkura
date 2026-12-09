@@ -1,0 +1,41 @@
+"""Settings, read from environment variables (prefix HONKURA_) or a .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="HONKURA_", env_file=".env", extra="ignore")
+
+    # Where downloaded and uploaded files live. The only folder that needs backing up
+    # besides the database.
+    data_dir: Path = Path("data")
+    # Where the SQLite database file lives.
+    db_dir: Path = Path("db")
+
+    host: str = "0.0.0.0"
+    port: int = 8000
+
+    # How long a login lasts without being used.
+    session_days: int = 30
+    # Set to true when the server is reached over HTTPS (for example through Caddy),
+    # so the browser only sends the login cookie over an encrypted connection.
+    secure_cookies: bool = False
+
+    # Built web app to serve at "/". Empty means: look for frontend/dist next to the backend.
+    frontend_dir: Path | None = None
+
+    @property
+    def db_path(self) -> Path:
+        return self.db_dir / "honkura.db"
+
+    @property
+    def db_url(self) -> str:
+        return f"sqlite:///{self.db_path}"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

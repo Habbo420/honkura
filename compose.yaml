@@ -1,0 +1,16 @@
+# Start with:  podman compose up -d   (or: docker compose up -d)
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: honkura:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data:Z   # books, manga, uploads - back this up
+      - ./db:/db:Z       # the database - back this up
