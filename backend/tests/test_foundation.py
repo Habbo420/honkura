@@ -46,7 +46,8 @@ def test_error_format(client):
 
 def test_no_frontend_message(client):
     r = client.get("/")
-    assert r.status_code == 404 and r.json()["code"] == "no_frontend"
+    assert r.status_code == 200 and "/api/docs" in r.text
+    assert client.get("/favicon.ico").status_code == 204
 
 
 def test_frontend_served(settings, tmp_path):

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import __version__, errors
 from .api import api_router
@@ -45,6 +45,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
+NO_FRONTEND_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Honkura</title></head>
+<body style="font-family:sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem;line-height:1.5">
+<h1>Honkura is running</h1>
+<p>The web app is not built yet. Until it is, you can try the server on the
+<a href="/api/docs">API test page</a>.</p>
+</body></html>"""
+
+
 def _mount_frontend(app: FastAPI, dist: Path) -> None:
     """Serve the built web app. Unknown paths get index.html so the app's own routing works."""
     dist = dist.resolve()
@@ -53,10 +63,9 @@ def _mount_frontend(app: FastAPI, dist: Path) -> None:
     @app.get("/{path:path}", include_in_schema=False)
     def frontend(path: str):
         if not index.exists():
-            return JSONResponse(
-                {"code": "no_frontend", "message": "The web app is not built yet. API docs: /api/docs"},
-                status_code=404,
-            )
+            if path == "favicon.ico":
+                return Response(status_code=204)
+            return HTMLResponse(NO_FRONTEND_PAGE)
         target = (dist / path).resolve()
         if path and target.is_relative_to(dist) and target.is_file():
             cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"

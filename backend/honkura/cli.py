@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     from .config import get_settings
     settings = get_settings()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("alembic").setLevel(logging.WARNING)  # hide routine migration chatter
 
     if args.cmd == "reset-password":
         return _reset_password(settings, args.username)
