@@ -7,6 +7,7 @@ data/
   inbox/     unmatched imports
   tmp/       in-progress downloads (never shown in the library)
   config/    app settings and the plugin folder
+  backups/   daily copies of the database (so backing up data/ covers everything)
 """
 
 import shutil
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from .config import Settings
 
-SUBFOLDERS = ("manga", "books", "staging", "inbox", "tmp", "config", "config/plugins")
+SUBFOLDERS = ("manga", "books", "staging", "inbox", "tmp", "config", "config/plugins", "backups")
 
 
 def ensure_layout(settings: Settings) -> None:

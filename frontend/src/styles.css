@@ -387,3 +387,12 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
 .dropzone.over { border-color: var(--accent, #3b5bdb); background: rgba(59, 91, 219, .08); }
 .dropzone .row { flex-wrap: wrap; }
 .dropzone input:not([type=file]) { flex: 1 1 14rem; min-width: 0; }
+
+/* offline */
+.offline-bar { background: #fff4d6; color: #5c4400; padding: .5rem 1rem; text-align: center; font-size: .9rem; }
+.menu-wrap { position: relative; display: inline-block; }
+.menu { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: .25rem; min-width: 15rem; background: var(--card, #fff);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: .25rem; display: grid; }
+.menu button { text-align: left; padding: .6rem .75rem; background: none; border: 0; border-radius: 8px; cursor: pointer; color: inherit; font: inherit; min-height: 44px; }
+.menu button:hover { background: rgba(127, 127, 127, .15); }
+.menu button.danger { color: #c92a2a; }

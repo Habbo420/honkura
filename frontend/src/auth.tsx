@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type User } from "./api";
+import { forgetAll } from "./offline";
 
 type AuthState = {
   user: User | null;
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     logout: async () => {
       await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+      await forgetAll();  // saved titles belong to the person who saved them
       qc.clear();
       qc.setQueryData(["me"], null);
     },

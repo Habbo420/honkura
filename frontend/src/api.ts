@@ -19,6 +19,11 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   try {
     res = await fetch(`/api/v1${path}`, { credentials: "same-origin", ...init });
   } catch {
+    // Reading positions and "read" marks made offline are kept and sent when the server is back.
+    if (init.method !== "GET" && PENDING_OK.test(path) && typeof init.body === "string") {
+      queuePending({ path, method: init.method!, body: init.body });
+      return undefined as T;
+    }
     throw new ApiError(0, "offline", "Can't reach the Honkura server.");
   }
   if (res.status === 204) return undefined as T;
@@ -27,6 +32,39 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
     throw new ApiError(res.status, data?.code ?? "error", data?.message ?? `Request failed (${res.status}).`);
   }
   return data as T;
+}
+
+// ---------- changes made while offline ----------
+
+const PENDING_KEY = "honkura.pending.v1";
+const PENDING_OK = /^\/(progress\/|chapters\/read)/;
+type Pending = { path: string; method: string; body: string };
+
+function readPending(): Pending[] {
+  try { return JSON.parse(localStorage.getItem(PENDING_KEY) ?? "[]"); } catch { return []; }
+}
+
+function queuePending(p: Pending) {
+  const list = readPending().filter((x) => !(x.path === p.path && x.method === p.method && p.path.startsWith("/progress/")));
+  list.push(p);  // a newer reading position replaces the older one
+  localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-200)));
+}
+
+let flushing = false;
+/** Send what was saved while offline. Stops at the first failure and tries again next time. */
+export async function flushPending(): Promise<void> {
+  if (flushing) return;
+  flushing = true;
+  try {
+    for (const p of readPending()) {
+      let res: Response;
+      try {
+        res = await fetch(`/api/v1${p.path}`, { method: p.method, credentials: "same-origin", body: p.body, headers: { "Content-Type": "application/json" } });
+      } catch { return; }
+      if (res.status === 401) return;  // not signed in yet: keep it
+      localStorage.setItem(PENDING_KEY, JSON.stringify(readPending().filter((x) => !(x.path === p.path && x.body === p.body))));
+    }
+  } finally { flushing = false; }
 }
 
 export function qs(params: Record<string, string | number | boolean | null | undefined>): string {
@@ -306,4 +344,9 @@ export type SuwayomiSource = {
   extension: string;
   icon_url: string | null;
   source_id: number | null;
+};
+
+export type BackupInfo = {
+  enabled: boolean; every_hours: number; keep: number; running: boolean; last_error: string | null;
+  items: { name: string; size: number; created_at: string }[];
 };

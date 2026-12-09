@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, deviceName, type Page, type ServerSettings, type SourceInfo, type SuwayomiStatus, type TorrentStatus, type User } from "../api";
+import { formatSize, api, deviceName, type Page, type ServerSettings, type SourceInfo, type SuwayomiStatus, type TorrentStatus, type BackupInfo, type User } from "../api";
 import { useAuth } from "../auth";
 import { ErrorBox, Icon, Modal, Spinner } from "../components/ui";
 
@@ -19,9 +19,11 @@ export default function SettingsPage() {
       </section>
       {user?.role === "admin" && <UsersAdmin me={user} />}
       {user?.role === "admin" && <SourcesAdmin />}
+      <ReaderApps />
       {user?.role === "admin" && <SuwayomiAdmin />}
       {user?.role === "admin" && <ChecksAdmin />}
       {user?.role === "admin" && <TorrentsAdmin />}
+      {user?.role === "admin" && <BackupsAdmin />}
       <section className="card">
         <h2>About</h2>
         <p className="muted">Honkura · <a href="/api/docs" target="_blank" rel="noreferrer">API documentation</a></p>
@@ -446,6 +448,74 @@ function TorrentsAdmin() {
           <ErrorBox error={error} />
         </form>
       )}
+    </section>
+  );
+}
+
+function BackupsAdmin() {
+  const qc = useQueryClient();
+  const info = useQuery({ queryKey: ["backups"], queryFn: () => api<BackupInfo>("/backups") });
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  async function save(body: Record<string, unknown>) {
+    setError(null);
+    try { qc.setQueryData(["backups"], await api<BackupInfo>("/backups/settings", { method: "PATCH", body })); } catch (e) { setError(e); }
+  }
+  async function now() {
+    setBusy(true);
+    setError(null);
+    try { qc.setQueryData(["backups"], await api<BackupInfo>("/backups", { method: "POST" })); } catch (e) { setError(e); } finally { setBusy(false); }
+  }
+  const b = info.data;
+  return (
+    <section className="card">
+      <h2>Backups</h2>
+      <p className="muted small">A copy of the database is saved in the <code>backups</code> folder inside your data folder, so backing up
+        that one folder covers everything. To go back to one: stop Honkura, then run <code>honkura restore &lt;file&gt;</code>.</p>
+      {info.isLoading ? <Spinner /> : b && (
+        <>
+          <div className="row">
+            <label className="toggle"><input type="checkbox" checked={b.enabled} onChange={(e) => save({ enabled: e.target.checked })} /> Back up automatically</label>
+            <label>every{" "}
+              <select value={b.every_hours} onChange={(e) => save({ every_hours: Number(e.target.value) })}>
+                {[...new Set([6, 12, 24, 48, 168, b.every_hours])].sort((x, y) => x - y).map((h) =>
+                  <option key={h} value={h}>{h === 24 ? "day" : h === 168 ? "week" : `${h} hours`}</option>)}
+              </select>
+            </label>
+            <label>keep the last{" "}
+              <select value={b.keep} onChange={(e) => save({ keep: Number(e.target.value) })}>
+                {[...new Set([3, 7, 14, 30, 60, b.keep])].sort((x, y) => x - y).map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <button className="btn small primary" onClick={now} disabled={busy}>{busy ? "Working…" : "Back up now"}</button>
+          </div>
+          {b.last_error && <p className="error-text small">The last backup failed: {b.last_error}</p>}
+          {b.items.length === 0 ? <p className="muted small">No backups yet.</p> : (
+            <ul className="ext-list">
+              {b.items.slice(0, 5).map((i) => (
+                <li key={i.name}>
+                  <div className="ext-text"><strong>{new Date(i.created_at).toLocaleString()}</strong>
+                    <span className="muted small">{formatSize(i.size)}</span></div>
+                  <a className="btn small" href={`/api/v1/backups/${encodeURIComponent(i.name)}`} download>Download</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <ErrorBox error={error} />
+    </section>
+  );
+}
+
+function ReaderApps() {
+  const url = `${window.location.origin}/opds`;
+  return (
+    <section className="card">
+      <h2>Reader apps (OPDS)</h2>
+      <p className="muted small">Book apps such as KOReader, Moon+ Reader or Librera can browse and download your books. Add a
+        catalogue in the app with this address, and sign in with your Honkura user name and password. Books only.</p>
+      <p><code>{url}</code>{" "}<button className="btn small" onClick={() => navigator.clipboard?.writeText(url)}>Copy</button></p>
     </section>
   );
 }

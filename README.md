@@ -3,7 +3,7 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.12, Phase 4 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+**Status: 0.0.13, Phase 5 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
 and account management. Online sources: MangaDex (official API) built in, plus Mihon-style extensions
 through Suwayomi-Server. Browse, search every source at once, download chapters for offline reading,
@@ -87,6 +87,50 @@ Prowlarr (`http://localhost:9696`).
 Finished files are linked (or copied) into the library, so qBittorrent keeps seeding; tick "Remove the torrent
 after importing" in Settings if you don't want that. If qBittorrent runs somewhere else, set the folder
 mapping under **Folders** in the same Settings card.
+
+## Reading away from home (offline)
+
+Open a book and press **Save offline**, or a series and choose **Save offline** (next 10 unread chapters, or
+everything on the server). The files are kept in the browser on that device. Without a connection the app
+opens on the **Saved** tab and you can read them, including your place, which is sent to the server when the
+connection is back. Signing out removes what was saved.
+
+Browsers only allow this on a **secure address**: `https://`, or `localhost`. Plain `http://server:8000` over
+Tailscale will not work for saving. The easy fix is Tailscale's own https:
+
+```
+tailscale serve --bg 8000        # then open the https://<server>.<tailnet>.ts.net address it prints
+```
+
+and set `HONKURA_SECURE_COOKIES=true` in `.env`. Install the web app to the phone's home screen
+(browser menu → Install app) for the best result.
+
+## Reader apps (OPDS)
+
+`/opds` is a standard book catalogue (OPDS 1.2). In KOReader, Moon+ Reader, Librera and similar apps, add a
+catalogue with `https://<your address>/opds` and sign in with your Honkura user name and password. You can browse
+newest, A to Z, by author, and search, and download EPUB/PDF files. Use it only over your private network or
+Tailscale, because these apps send the password with every request.
+
+## Backups
+
+Honkura copies its database once a day into `data/backups/` (14 kept; change it in **Settings → Backups**), so
+backing up the `data/` folder covers everything. **Back up now** and downloads are on the same card.
+To go back to a copy: stop Honkura, then run
+
+```
+honkura restore honkura-20260101-030000.db.gz     # a file name from data/backups
+```
+
+The database that was replaced is kept next to it as `honkura.db.before-restore-…`. `honkura backup` makes one by hand.
+
+## Do we need a native Android app?
+
+Not now. The web app installs to the home screen, reads manga, EPUB and PDF, saves titles for offline use and
+syncs the reading position; reader apps get the books through OPDS. A native app would add background
+downloads while the phone is asleep, push notifications for new chapters and a "share to Honkura" button.
+Build one only if one of those turns out to matter in daily use. The API is the same either way (login tokens
+are already supported: `want_token` on login).
 
 ## Network
 

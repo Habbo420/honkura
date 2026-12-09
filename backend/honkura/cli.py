@@ -4,6 +4,7 @@ import argparse
 import getpass
 import logging
 import sys
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -16,6 +17,9 @@ def main(argv: list[str] | None = None) -> int:
     reset.add_argument("username")
     sub.add_parser("pdf-covers", help="use the first page as the cover for PDF books that have none, "
                                       "or only Calibre's plain title card")
+    sub.add_parser("backup", help="make a database backup now (into data/backups)")
+    restore = sub.add_parser("restore", help="put a database backup back (stop the server first)")
+    restore.add_argument("file", help="a file from data/backups, for example honkura-20260101-030000.db.gz")
     args = parser.parse_args(argv)
 
     from .config import get_settings
@@ -25,6 +29,17 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "reset-password":
         return _reset_password(settings, args.username)
+    if args.cmd in ("backup", "restore"):
+        from . import backup
+        try:
+            if args.cmd == "backup":
+                print(f"Saved {backup.make_backup(settings)}")
+            else:
+                print(backup.restore(settings, Path(args.file)))
+        except backup.BackupError as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        return 0
     if args.cmd == "pdf-covers":
         return _pdf_covers(settings)
 

@@ -5,6 +5,7 @@ import { api, formatNumber, formatSize, type Chapter, type ProgressState, type S
 import { useAuth } from "../auth";
 import EditDialog from "../components/EditDialog";
 import { AddToFolder } from "../components/Folders";
+import { SaveSeries } from "../components/SaveOffline";
 import LibraryButton from "../components/LibraryButton";
 import { SeriesSources } from "../components/SeriesSources";
 import { Cover, ErrorBox, Icon, Spinner } from "../components/ui";
@@ -125,6 +126,7 @@ export default function SeriesPage() {
                 <Icon name="play" size={18} /> {readTarget.label}
               </Link>
             )}
+            <SaveSeries series={s} chapters={list} />
             <LibraryButton kind="series" id={s.id} inLibrary={s.in_library} queryKey={["series", id]} />
             {s.sources.length > 0 && (
               <button className={`btn ${s.follow_new_chapters ? "on" : ""}`} aria-pressed={s.follow_new_chapters}

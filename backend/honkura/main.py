@@ -10,10 +10,12 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import __version__, errors
 from .api import api_router
+from .api.opds import router as opds_router
 from .config import Settings, get_settings
 from .convert import convert_handler
 from .db import Database, run_migrations
 from .downloader import download_handler
+from .backup import BackupRunner
 from .follow import FollowChecker
 from .sources.suwayomi import configure_from_settings as configure_suwayomi
 from .jobs import JobRunner
@@ -56,10 +58,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.background_checks:
             follow.start()
         app.state.follow = follow
+        backups = BackupRunner(settings, db.SessionLocal)
+        if settings.background_checks:
+            backups.start()
+        app.state.backups = backups
         log.info("Honkura %s ready, data in %s", __version__, settings.data_dir.resolve())
         yield
         if settings.background_checks:
             follow.stop()
+            backups.stop()
         jobs.shutdown()
         await app.state.http.aclose()
         db.engine.dispose()
@@ -69,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     errors.install(app)
     app.include_router(api_router)
+    app.include_router(opds_router)  # outside /api/v1: reader apps expect a plain /opds address
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
     def api_not_found(rest: str):
