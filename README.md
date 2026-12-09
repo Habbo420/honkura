@@ -30,6 +30,9 @@ cd backend && ../.venv/bin/pytest
 podman compose up -d        # or: docker compose up -d
 ```
 
+To get the best PDF -> EPUB conversion, set `WITH_CALIBRE: "true"` in `compose.yaml` before building.
+Without it, Honkura uses its own simpler converter (text only, no pictures).
+
 Back up two folders: `data/` (your files) and `db/` (the database).
 
 Forgot the admin password?

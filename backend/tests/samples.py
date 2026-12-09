@@ -68,3 +68,53 @@ def epub(title="A Quiet Book", authors=("Ada Writer",), cover=True, series=None,
 
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+def text_pdf(pages: list[list[tuple[int, str]]]) -> bytes:
+    """A real PDF with text. pages = [[(font_size, line), ...], ...]; each page also gets
+    a running header 'My Book' and a page number, which a converter should drop."""
+    objects: list[bytes] = []
+
+    def add(body: bytes) -> int:
+        objects.append(body)
+        return len(objects)
+
+    font = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    page_ids = []
+    pages_id = len(objects) + 1 + 2 * len(pages)  # reserved below
+    for n, lines in enumerate(pages, start=1):
+        y = 760
+        ops = [b"BT /F1 9 Tf 72 800 Td (My Book) Tj ET"]
+        for size, text in lines:
+            esc = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)").encode("latin-1")
+            ops.append(b"BT /F1 %d Tf 72 %d Td (%s) Tj ET" % (size, y, esc))
+            y -= size + 8 if size > 12 else 16
+        ops.append(b"BT /F1 9 Tf 300 40 Td (%d) Tj ET" % n)
+        stream = b"\n".join(ops)
+        content = add(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
+        page_ids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 612 842] /Contents %d 0 R "
+                            b"/Resources << /Font << /F1 %d 0 R >> >> >>" % (pages_id, content, font)))
+    kids = b" ".join(b"%d 0 R" % i for i in page_ids)
+    assert add(b"<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, len(page_ids))) == pages_id
+    catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)
+
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (i, body)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, catalog, xref)
+    return bytes(out)
+
+
+def story_pdf() -> bytes:
+    return text_pdf([
+        [(20, "Chapter One"), (11, "It was a quiet morning in the small town."),
+         (11, "Nobody expected the letter to arrive.")],
+        [(11, "The postman knocked twice and left."), (20, "Chapter Two"), (11, "Evening came slowly.")],
+        [(11, "Dinner was cold."), (11, "The letter stayed on the table.")],
+        [(11, "In the end, everyone forgot about it.")],
+    ])

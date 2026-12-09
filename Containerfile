@@ -5,7 +5,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     HONKURA_DATA_DIR=/data HONKURA_DB_DIR=/db
 
 # unar unpacks CBR (RAR) comic files.
-RUN apt-get update && apt-get install -y --no-install-recommends unar \
+# WITH_CALIBRE=true also installs Calibre (about 500 MB more) for the best PDF -> EPUB conversion.
+ARG WITH_CALIBRE=false
+ENV QT_QPA_PLATFORM=offscreen
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends unar \
+ && if [ "$WITH_CALIBRE" = "true" ]; then apt-get install -y --no-install-recommends calibre; fi \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

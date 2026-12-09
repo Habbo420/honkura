@@ -11,7 +11,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from . import __version__, errors
 from .api import api_router
 from .config import Settings, get_settings
+from .convert import convert_handler
 from .db import Database, run_migrations
+from .jobs import JobRunner
 from .storage import clean_tmp, ensure_layout
 
 log = logging.getLogger("honkura")
@@ -34,8 +36,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db = Database(settings)
         run_migrations(db.engine)
         app.state.db = db
+        jobs = JobRunner(settings, db.SessionLocal)
+        jobs.register("convert", convert_handler)
+        jobs.resume()
+        app.state.jobs = jobs
         log.info("Honkura %s ready, data in %s", __version__, settings.data_dir.resolve())
         yield
+        jobs.shutdown()
         db.engine.dispose()
 
     app = FastAPI(title="Honkura", version=__version__, lifespan=lifespan,

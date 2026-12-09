@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: Containerfile
+      args:
+        WITH_CALIBRE: "false"   # "true" = best PDF -> EPUB conversion, bigger image
     image: honkura:latest
     restart: unless-stopped
     env_file:
