@@ -350,3 +350,5 @@ export type BackupInfo = {
   enabled: boolean; every_hours: number; keep: number; running: boolean; last_error: string | null;
   items: { name: string; size: number; created_at: string }[];
 };
+
+export type Website = { id: string; name: string; url: string };

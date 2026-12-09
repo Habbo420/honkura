@@ -3,7 +3,7 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.14, Phase 5 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+**Status: 0.0.15, Phase 5 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
 and account management. Online sources: MangaDex (official API) built in, plus Mihon-style extensions
 through Suwayomi-Server. Browse, search every source at once, download chapters for offline reading,
@@ -95,6 +95,17 @@ Prowlarr (`http://localhost:9696`).
 Finished files are linked (or copied) into the library, so qBittorrent keeps seeding; tick "Remove the torrent
 after importing" in Settings if you don't want that. If qBittorrent runs somewhere else, set the folder
 mapping under **Folders** in the same Settings card.
+
+## Websites you read books from
+
+A site that has no extension can still be a source. In **Browse**, press **+ Website** and enter its address. It
+appears as a tab: Honkura shows the site inside the page, with a box above it for magnet links. Find a book, copy
+its magnet link (right-click → "Copy link address"), paste it into the box, and it downloads and is added to your
+library like any torrent. Honkura only remembers the address; it never visits the site itself.
+
+Many sites refuse to be shown inside another page. For those, use **Open in a new tab**, copy the magnet link there and
+paste it in Honkura. On an https address, **Let Honkura open magnet links** makes your browser send any magnet link you
+click straight to Honkura (it asks before downloading). This needs the torrent services set up (see above).
 
 ## Reading away from home (offline)
 

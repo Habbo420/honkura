@@ -416,3 +416,7 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
   .tab { min-width: 0; font-size: .6rem; letter-spacing: -.01em; }
   .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* websites */
+.site-bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-bottom: .75rem; }
+.site-frame { width: 100%; height: 70vh; min-height: 24rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin: .5rem 0; }

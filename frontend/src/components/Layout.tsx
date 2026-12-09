@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useOnline } from "../offline";
+import { MagnetPrompt } from "./Websites";
 import { useAuth } from "../auth";
 import { Icon } from "./ui";
 
@@ -33,6 +34,7 @@ export default function Layout() {
       </nav>
       <main className="content">
         {!online && <div className="offline-bar">You're offline. <Link to="/offline">Open your saved titles</Link></div>}
+        <MagnetPrompt />
         <Outlet />
       </main>
     </div>

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { api, qs, type RemotePage, type RemoteSeries, type SourceInfo, type SourceResults } from "../api";
+import { api, qs, type Website, type RemotePage, type RemoteSeries, type SourceInfo, type SourceResults } from "../api";
 import TorrentSearch from "../components/TorrentSearch";
+import { AddWebsite, WebsiteView } from "../components/Websites";
+import { useAuth } from "../auth";
 import { Cover, Empty, ErrorBox, Icon, Sentinel, Spinner } from "../components/ui";
 
 type Tab = "popular" | "latest" | "search";
@@ -15,7 +17,13 @@ export default function BrowsePage() {
   // Torrent search appears for people who may use it, once an admin has set Prowlarr and qBittorrent up.
   const torrent = useQuery({ queryKey: ["torrents-available"], queryFn: () => api<{ enabled: boolean }>("/torrents/available"), retry: false });
   const hasTorrents = !!torrent.data?.enabled;
-  const torrents = hasTorrents && (params.get("source") === "torrents" || !enabled.length);
+  const { user } = useAuth();
+  const websites = useQuery({ queryKey: ["websites"], queryFn: () => api<Website[]>("/websites") });
+  const sites = websites.data ?? [];
+  const site = sites.find((w) => params.get("source") === `site-${w.id}`);
+  const canEditSites = user?.role === "admin" || !!user?.can_add_sources;
+  const [adding, setAdding] = useState(false);
+  const torrents = !site && hasTorrents && (params.get("source") === "torrents" || (!enabled.length && !sites.length));
   const all = params.get("source") === "all" && enabled.length > 1;
   const sourceId = Number(params.get("source")) || enabled[0]?.id;
   const q = params.get("q") ?? "";
@@ -30,8 +38,8 @@ export default function BrowsePage() {
       return n;
     }, { replace: true });
 
-  if (sources.isLoading || torrent.isLoading) return <Spinner />;
-  if (!enabled.length && !hasTorrents) {
+  if (sources.isLoading || torrent.isLoading || websites.isLoading) return <Spinner />;
+  if (!enabled.length && !hasTorrents && !sites.length && !canEditSites) {
     return (
       <div className="page">
           <h1>Browse</h1>
@@ -40,6 +48,7 @@ export default function BrowsePage() {
     );
   }
   const source = enabled.find((s) => s.id === sourceId) ?? enabled[0];
+  const onSource = !all && !torrents && !site && !!source;
 
   return (
     <div className="browse">
@@ -52,9 +61,15 @@ export default function BrowsePage() {
             </button>
           )}
           {enabled.map((s) => (
-            <button key={s.id} role="tab" aria-selected={!all && !torrents && s.id === source.id} className={!all && !torrents && s.id === source.id ? "on" : ""}
+            <button key={s.id} role="tab" aria-selected={onSource && s.id === source.id} className={onSource && s.id === source.id ? "on" : ""}
               onClick={() => set({ source: String(s.id), q: null })}>
               <span className={`health-dot ${s.health}`} title={healthText(s)} /> {s.name}
+            </button>
+          ))}
+          {sites.map((w) => (
+            <button key={w.id} role="tab" aria-selected={site?.id === w.id} className={site?.id === w.id ? "on" : ""}
+              onClick={() => set({ source: `site-${w.id}`, q: null })}>
+              <Icon name="compass" size={16} /> {w.name}
             </button>
           ))}
           {hasTorrents && (
@@ -62,9 +77,15 @@ export default function BrowsePage() {
               <Icon name="download" size={16} /> Torrents
             </button>
           )}
+          {canEditSites && <button role="tab" aria-selected={false} onClick={() => setAdding(true)} title="Add a website">
+            <Icon name="plus" size={16} /> Website
+          </button>}
         </div>
       </header>
-      {torrents ? <TorrentSearch /> : all ? (
+      {adding && <AddWebsite onClose={() => setAdding(false)} />}
+      {site ? <WebsiteView key={site.id} site={site} torrents={hasTorrents} canEdit={canEditSites} /> : torrents ? <TorrentSearch /> : !source ? (
+        <Empty title="Nothing to browse yet">Add a website with “+ Website”, or ask an admin to turn on sources under Extensions.</Empty>
+      ) : all ? (
         <>
           <div className="toolbar">
             <form className="search" onSubmit={(e) => { e.preventDefault(); set({ q: input.trim() || null }); }}>
