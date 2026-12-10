@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { formatSize, api, deviceName, type Page, type ServerSettings, type SourceInfo, type SuwayomiStatus, type BackupInfo, type User } from "../api";
+import { formatSize, api, deviceName, type Page, type ServerSettings, type SourceInfo, type SuwayomiStatus, type TorrentStatus, type BackupInfo, type User } from "../api";
 import { useAuth } from "../auth";
 import { ErrorBox, Icon, Modal, Spinner } from "../components/ui";
 
@@ -21,6 +21,7 @@ export default function SettingsPage() {
       {user?.role === "admin" && <SourcesAdmin />}
       <ReaderApps />
       {user?.role === "admin" && <SuwayomiAdmin />}
+      {user?.role === "admin" && <TorrentsAdmin />}
       {user?.role === "admin" && <ChecksAdmin />}
       {user?.role === "admin" && <BackupsAdmin />}
       <section className="card">
@@ -370,6 +371,82 @@ function ChecksAdmin() {
         </label>
       )}
       <ErrorBox error={error} />
+    </section>
+  );
+}
+
+/** Where Honkura finds the torrent program (Transmission). The Torrents tab in the main menu is where you use it. */
+function TorrentsAdmin() {
+  const settings = useServerSettings();
+  const [status, setStatus] = useState<TorrentStatus | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  async function test() {
+    setTesting(true);
+    setError(null);
+    try { setStatus(await api<TorrentStatus>("/torrents/status")); } catch (e) { setError(e); } finally { setTesting(false); }
+  }
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setSaved(false);
+    const f = new FormData(e.currentTarget);
+    const text = (k: string) => String(f.get(k) ?? "");
+    const body: Record<string, unknown> = {
+      engine: text("engine"), url: text("url"), username: text("username"), save_path: text("save_path"),
+      path_from: text("path_from"), path_to: text("path_to"),
+      only_book_files: f.get("only_book_files") === "on", remove_after_import: f.get("remove_after_import") === "on",
+    };
+    if (text("password") || !text("username")) body.password = text("password");  // empty keeps the saved one, unless the login is removed
+    try {
+      await settings.save({ qbittorrent: body });
+      setSaved(true);
+      (e.target as HTMLFormElement).querySelectorAll<HTMLInputElement>("input[type=password]").forEach((i) => (i.value = ""));
+      test();
+    } catch (err) {
+      setError(err);
+    }
+  }
+  const q = settings.data?.qbittorrent;
+  const st = status?.qbittorrent;
+  return (
+    <section className="card">
+      <h2>Torrents</h2>
+      <p className="muted small">The program that downloads torrents for you. Transmission is free and needs no account. Turn on
+        “Allow remote access” in its Preferences → Remote (the compose setup already does). Then use the Torrents tab in the main menu.
+        Turn it on per person with “Use torrents” under Users.</p>
+      {settings.isLoading ? <Spinner /> : q && (
+        <form className="stack" onSubmit={submit} key={JSON.stringify(q)}>
+          <label>Program
+            <select name="engine" defaultValue={q.engine}>
+              <option value="transmission">Transmission (no account needed)</option>
+              <option value="qbittorrent">qBittorrent (needs a login)</option>
+            </select></label>
+          <label>Address <input name="url" type="url" placeholder="http://127.0.0.1:9091" defaultValue={q.url} /></label>
+          <label>User name <span className="muted small">(leave empty if it has none)</span> <input name="username" autoComplete="off" defaultValue={q.username} /></label>
+          <label>Password <span className="muted small">{q.password_set ? "(saved; leave empty to keep it)" : ""}</span>
+            <input name="password" type="password" autoComplete="new-password" /></label>
+          <details>
+            <summary>Folders (only if the program sees them under a different path)</summary>
+            <label>Download folder, as the program sees it <span className="muted small">(empty = its own default)</span>
+              <input name="save_path" defaultValue={q.save_path} placeholder="/data/staging/honkura" /></label>
+            <label>Its path starts with <input name="path_from" defaultValue={q.path_from} placeholder="/downloads" /></label>
+            <label>…which is, for Honkura <input name="path_to" defaultValue={q.path_to} placeholder="/home/you/Downloads" /></label>
+          </details>
+          <label className="toggle"><input type="checkbox" name="only_book_files" defaultChecked={q.only_book_files} /> Download only the book files (skip scans, audio and extras)</label>
+          <label className="toggle"><input type="checkbox" name="remove_after_import" defaultChecked={q.remove_after_import} /> Remove the torrent and its files after importing (stops seeding)</label>
+          <div className="row">
+            <button className="btn primary small">Save</button>
+            <button type="button" className="btn small" onClick={test} disabled={testing}>{testing ? "Testing…" : "Test connection"}</button>
+          </div>
+          {saved && <p className="ok small">Saved.</p>}
+          {st && <p className={st.reachable ? "ok small" : "error-text small"}>
+            {st.reachable ? `Connected (version ${st.version}).` : st.configured ? st.error : "Not set up yet."}</p>}
+          <ErrorBox error={error} />
+        </form>
+      )}
     </section>
   );
 }

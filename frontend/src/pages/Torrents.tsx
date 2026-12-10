@@ -20,7 +20,7 @@ export default function TorrentsPage() {
       {available.error ? <Empty title="Torrents are turned off for you">Ask an admin to tick “Use torrents” for your account.</Empty>
         : available.isLoading ? <Spinner />
         : !available.data?.enabled ? <Empty title="No torrent program set up">The server needs a torrent program (Transmission is included in compose.yaml).
-            Set its address with HONKURA_QBITTORRENT_URL.</Empty>
+            An admin can set its address under Settings → Torrents.</Empty>
         : <MagnetBox autoFocus />}
       <h2 className="section-title">Recent</h2>
       {jobs.isLoading ? <Spinner /> : !jobs.data?.items.length ? <p className="muted small">Nothing yet.</p> : (

@@ -130,8 +130,8 @@ Library and added to the library, and files it can't identify wait in the **Impo
 **Users**: tick "Use torrents" for the people who may use it (admins always can).
 
 Finished files are linked (or copied) into the library, so Transmission keeps seeding; tick "Remove the torrent after
-importing" in Settings → Torrent downloads if you don't want that. If your torrent program runs somewhere else, or you
-prefer qBittorrent, change it under **Connection details** there (and the folder mapping under **Folders**).
+importing" in Settings → Torrents if you don't want that. If your torrent program runs somewhere else, or you
+prefer qBittorrent, change it under **Settings → Torrents** (address, login, folder mapping).
 
 Optional: `podman compose --profile torrents up -d` also starts Prowlarr, which lets you search for books by name in
 **Browse → Torrents**. Honkura ships with no indexers: add the ones you choose in Prowlarr (`http://localhost:9696`,
