@@ -54,7 +54,7 @@ img { max-width: 100%; }
 .icon { flex: none; }
 
 input, select, textarea, button { font: inherit; color: inherit; }
-input[type="text"], input[type="search"], input[type="password"], input[type="number"], input:not([type]), select, textarea {
+input[type="text"], input[type="search"], input[type="password"], input[type="number"], input[type="url"], input[type="email"], input:not([type]), select, textarea {
   background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .7rem; min-height: 44px; width: 100%;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
@@ -504,3 +504,54 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
 .reader.book .reader-sheet { }
 .reader.novel.theme-light .reader-back, .reader.book.theme-light .reader-back, .reader.book.theme-sepia .reader-back, .reader.novel.theme-sepia .reader-back { background: rgb(26 22 44 / 55%); }
 .notice { margin: .6rem 0; padding: .7rem .9rem; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: .92rem; max-width: 46rem; }
+
+/* ---- uniform look: spacing, switches, tabs, pills (mobile first) ---- */
+.page > h1, .library-main > h1, .detail h1 { margin-bottom: .9rem; }
+.toolbar { gap: .7rem; margin-bottom: .2rem; }
+.chips-row { gap: .6rem; margin: 1rem 0; }
+@media (max-width: 640px) {
+  .toolbar .search { flex: 1 1 100%; }
+  .toolbar > .btn, .toolbar > select { flex: 1 1 auto; }
+  .inline-form label { flex: 1 1 100%; }
+}
+.segmented { display: flex; width: 100%; max-width: 100%; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: .4rem 0 1rem; }
+.segmented::-webkit-scrollbar { display: none; }
+.segmented button { flex: 1 1 auto; white-space: nowrap; padding: .45rem .7rem; text-align: center; }
+.chips-row .segmented { width: auto; max-width: 100%; margin: 0; }
+.extensions .segmented { flex-wrap: nowrap; }
+.pill-toggle { display: inline-flex; align-items: center; gap: .35rem; min-height: 38px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); cursor: pointer; }
+.pill-toggle:hover { background: var(--surface-2); }
+.pill-toggle.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* checkboxes: rounded boxes; the ones that switch a setting are switches */
+input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--muted); background: transparent;
+  display: inline-grid; place-content: center; cursor: pointer; flex: none; margin: 0; transition: background .12s, border-color .12s; }
+input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"]:checked::after { content: ""; width: 6px; height: 11px; border: solid var(--accent-text); border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+label.toggle { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; max-width: 32rem; min-height: 48px; cursor: pointer; }
+label.toggle input[type="checkbox"] { width: 46px; height: 28px; border-radius: 999px; border: 0; background: var(--line); place-content: unset; display: block; position: relative; }
+label.toggle input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: #fff; transform: none; transition: transform .15s; box-shadow: 0 1px 3px rgb(0 0 0 / 35%); }
+label.toggle input[type="checkbox"]:checked { background: var(--accent); }
+label.toggle input[type="checkbox"]:checked::after { transform: translateX(18px); border: 0; }
+.ext-list label.toggle, .row label.toggle { width: auto; max-width: none; flex-direction: row; }
+.ext-list label.toggle input[type="checkbox"] { width: 46px; }
+
+/* extension rows: text first, buttons never squeezed against it */
+.ext-list li { flex-wrap: wrap; row-gap: .5rem; padding: .75rem 0; }
+.ext-text { flex: 1 1 9rem; }
+.ext-text strong { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .ext-list li > .row, .ext-list li > label.toggle { flex: 1 0 100%; margin-left: calc(40px + .75rem); width: auto; }
+  .ext-list li > .row { gap: .6rem; }
+}
+.extensions > p, .extensions .muted.small { margin: .4rem 0 .8rem; line-height: 1.5; }
+
+@media (max-width: 640px) {
+  .toolbar > .btn { flex: 0 0 auto; }
+  .toolbar > select { flex: 1 1 7rem; width: auto; min-width: 0; }
+}
+form.toolbar .search input { padding-left: .8rem; }
+form.toolbar .search .icon + input { padding-left: 2.2rem; }

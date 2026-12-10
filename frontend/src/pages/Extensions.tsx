@@ -200,11 +200,11 @@ function ExtensionList({ onSources }: { onSources: () => void }) {
           <Icon name="search" size={18} />
           <input type="search" placeholder="Filter by name or language code" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter extensions" />
         </div>
-        <HideAdultToggle hide={hideAdult} set={setHideAdult} />
         <button className="btn small" onClick={() => { setRefresh(true); qc.invalidateQueries({ queryKey: ["suwayomi", "extensions"] }); }}>
           Check repositories for updates
         </button>
       </div>
+      <HideAdultToggle hide={hideAdult} set={setHideAdult} />
       <ErrorBox error={list.error ?? error} />
       {list.isLoading ? <Spinner /> : !list.data?.length ? (
         <Empty title="No extensions yet">Add a repository first, on the Repositories tab.</Empty>

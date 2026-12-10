@@ -155,10 +155,13 @@ export default function LibraryPage() {
               <button key={v} role="tab" aria-selected={kind === v} className={kind === v ? "on" : ""} onClick={() => set({ kind: v || null })}>{label}</button>
             ))}
           </div>
-          <label className="toggle"><input type="checkbox" checked={unread} onChange={(e) => set({ unread: e.target.checked ? "1" : null })} /> Unread</label>
-          <label className="toggle" title="Show everything on the server, also titles others added">
-            <input type="checkbox" checked={scope === "all"} onChange={(e) => set({ scope: e.target.checked ? "all" : null })} /> Whole server
-          </label>
+          <button className={`pill-toggle${unread ? " on" : ""}`} aria-pressed={unread} onClick={() => set({ unread: unread ? null : "1" })}>
+            {unread && <Icon name="check" size={16} />} Unread
+          </button>
+          <button className={`pill-toggle${scope === "all" ? " on" : ""}`} aria-pressed={scope === "all"} onClick={() => set({ scope: scope === "all" ? null : "all" })}
+            title="Also show titles that other people added and you have not put in your library">
+            {scope === "all" && <Icon name="check" size={16} />} Whole server
+          </button>
           {activeFilters.map((p) => (
             <button key={p} className="chip" onClick={() => set({ [p]: null })}>
               {p === "folder" ? `Folder: ${folderName ?? "…"}` : `${p}: ${params.get(p)}`} <Icon name="close" size={14} />
@@ -190,7 +193,7 @@ function LibraryEmpty({ filtered, scope, onUpload }: { filtered: boolean; scope:
   if (filtered) return <Empty title="Nothing matches">Try fewer filters or another search.</Empty>;
   return (
     <Empty title={scope === "all" ? "The server is empty" : "Your library is empty"}>
-      <p>Upload EPUB, PDF, CBZ or CBR files to get started{scope === "library" ? ", or tick “Whole server” to add what others uploaded" : ""}.</p>
+      <p>Upload EPUB, PDF, CBZ or CBR files to get started{scope === "library" ? ", or turn on “Whole server” to add what others uploaded" : ""}.</p>
       <button className="btn primary" onClick={onUpload}><Icon name="upload" size={18} /> Upload files</button>
     </Empty>
   );
