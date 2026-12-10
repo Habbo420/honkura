@@ -21,7 +21,6 @@ from .novelplugins.host import configure as configure_novels, shutdown as shutdo
 from .sources.suwayomi import configure_from_settings as configure_suwayomi
 from .jobs import JobRunner
 from .sources.base import new_client
-from .sources.registry import ensure_default_sources
 from .torrents import torrent_handler
 from .storage import clean_tmp, ensure_layout
 
@@ -46,7 +45,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         run_migrations(db.engine)
         app.state.db = db
         with db.SessionLocal() as s:
-            ensure_default_sources(s)
             configure_suwayomi(s, settings)
         app.state.http = new_client()
         configure_novels(settings)

@@ -226,7 +226,7 @@ function SourcesAdmin() {
   return (
     <section className="card">
       <h2>Sources</h2>
-      <p className="muted small">Where Browse finds manga. Honkura only ships with MangaDex's official API. You are responsible for any source you add.</p>
+      <p className="muted small">Where Browse finds manga. Honkura ships with none: sources come from Extensions. You are responsible for any source you add.</p>
       <ErrorBox error={error} />
       {sources.isLoading ? <Spinner /> : (
         <ul className="source-admin">

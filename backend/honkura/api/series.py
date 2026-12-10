@@ -158,7 +158,11 @@ def get_chapter(chapter_id: int, user: User = Depends(current_user), db: DbSessi
     """One chapter plus the previous and next readable chapters (for the next-chapter jump)."""
     chapter = _chapter_or_404(db, chapter_id)
     series = db.get(Series, chapter.series_id)
-    readable = [c for c in _sorted_chapters(db, chapter.series_id) if c.file_path or series.media == "novel"]
+    # Readable = on the server, or readable straight from a source (not downloaded yet).
+    online = set(db.scalars(select(ChapterSource.chapter_id).join(Chapter, Chapter.id == ChapterSource.chapter_id)
+                            .where(Chapter.series_id == chapter.series_id)).all())
+    readable = [c for c in _sorted_chapters(db, chapter.series_id)
+                if c.file_path or c.id in online or series.media == "novel"]
     same_lang = [c for c in readable if c.language == chapter.language]
     before = [c for c in same_lang if c.number < chapter.number]
     after = [c for c in same_lang if c.number > chapter.number]

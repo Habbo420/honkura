@@ -11,6 +11,7 @@ const PATHS: Record<string, string> = {
   folder: "M3 6h6l2 2h10v11H3z",
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6 6 18",
+  expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   back: "M15 5l-7 7 7 7",
   check: "M5 12l5 5 9-10",
   filter: "M4 5h16l-6 8v6l-4-2v-4z",

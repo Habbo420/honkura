@@ -10,12 +10,10 @@ from ..errors import ApiError
 from ..models import Source as SourceRow
 from ..models import utcnow
 from .base import RateLimiter, Source
-from .mangadex import MangaDexSource
 from .novel import NovelSource
 from .suwayomi import SuwayomiSource
 
-ADAPTERS: dict[str, type[Source]] = {MangaDexSource.adapter: MangaDexSource, SuwayomiSource.adapter: SuwayomiSource,
-                                    NovelSource.adapter: NovelSource}
+ADAPTERS: dict[str, type[Source]] = {SuwayomiSource.adapter: SuwayomiSource, NovelSource.adapter: NovelSource}
 
 # Three failures in a row mark a source degraded (shown as a warning on Browse).
 DEGRADED_AFTER = 3
@@ -36,14 +34,6 @@ def make_adapter(row: SourceRow, http: httpx.AsyncClient) -> Source:
     if cls is None:
         raise ApiError(409, "unknown_adapter", f"This server has no adapter called {row.adapter!r}.")
     return cls(row.id, row.settings or {}, http, limiter_for(row.id))
-
-
-def ensure_default_sources(db: DbSession) -> None:
-    """MangaDex (official API) is the one source Honkura ships with."""
-    if db.scalar(select(SourceRow.id).where(SourceRow.adapter == MangaDexSource.adapter)) is None:
-        db.add(SourceRow(adapter=MangaDexSource.adapter, name=MangaDexSource.display_name, enabled=True,
-                         position=0, settings=dict(MangaDexSource.default_settings)))
-        db.commit()
 
 
 _health_lock = threading.Lock()

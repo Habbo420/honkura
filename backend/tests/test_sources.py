@@ -65,10 +65,8 @@ def add(client, source_id, remote_id="s1"):
 
 # ---------- sources ----------
 
-def test_mangadex_is_installed_by_default(admin):
-    sources = admin.get(f"{API}/sources").json()
-    assert sources[0]["adapter"] == "mangadex" and sources[0]["enabled"] and sources[0]["health"] == "ok"
-    assert sources[0]["settings"]["languages"] == ["en"]
+def test_no_source_is_installed_by_default(admin):
+    assert admin.get(f"{API}/sources").json() == []
 
 
 def test_browse_and_search(admin, fake):
@@ -372,3 +370,12 @@ def test_read_from_preview_does_not_add_to_library(admin, fake):
     again = admin.post(f"{API}/sources/{fake}/read", json={"remote_id": "s1", "chapter_remote_id": "c2"}).json()
     assert again == out  # known now: no second fetch of the series
     assert admin.post(f"{API}/sources/{fake}/read", json={"remote_id": "s1", "chapter_remote_id": "nope"}).status_code == 404
+
+
+def test_next_chapter_works_for_chapters_read_online(admin, fake):
+    series_id = add(admin, fake)  # nothing is downloaded
+    chapters = admin.get(f"{API}/series/{series_id}/chapters").json()
+    first = admin.get(f"{API}/chapters/{chapters[0]['id']}").json()
+    assert first["next_id"] == chapters[1]["id"] and first["prev_id"] is None
+    last = admin.get(f"{API}/chapters/{chapters[-1]['id']}").json()
+    assert last["next_id"] is None and last["prev_id"] == chapters[-2]["id"]

@@ -5,8 +5,8 @@ several people read from any browser on the home network or over Tailscale.
 
 **Status: 0.0.15, Phase 5 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
-and account management. Online sources: MangaDex (official API) built in, plus Mihon-style extensions
-through Suwayomi-Server. Browse, search every source at once, download chapters for offline reading,
+and account management. Online sources: Mihon-style extensions through Suwayomi-Server, novel plugins, websites you
+browse, and torrents. Honkura ships with no sources of its own; you add the ones you choose. Browse, search every source at once, download chapters for offline reading,
 follow series (new chapters are found on a timer and downloaded), and fallback sources per series.
 
 ## Run it for development (Fedora)
@@ -72,7 +72,7 @@ Then open `http://<server>:8000` and register: the first account becomes the adm
   without, just slower. Pasted torrents land in `data/staging` and are imported into the library.
 - **Updating:** `git pull && podman compose up -d --build`. The database upgrades itself on start.
 - **Memory:** Suwayomi needs roughly 0.5-1 GB. Remove the `suwayomi` service from `compose.yaml` if you only want
-  MangaDex and novels.
+  novels, websites and torrents.
 - **Novel plugins** work in the container (Node.js is built in).
 
 ## Mihon-style extensions (Suwayomi)
