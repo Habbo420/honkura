@@ -584,3 +584,12 @@ form.toolbar .search .icon + input { padding-left: 2.2rem; }
 .chips-row .segmented { width: 100%; }
 .chips-row .segmented button { flex: 1 1 0; }
 .page.extensions .toolbar > .btn { flex: 1 1 100%; min-height: 44px; }
+
+/* no extra empty strip under the tab bar in the browser; keep the phone's bottom edge only when installed as an app */
+@media (max-width: 899.98px) {
+  .tabs { padding-bottom: 0; min-height: 0; height: var(--tabbar); }
+  .tab { min-height: 0; }
+}
+@media (max-width: 899.98px) and (display-mode: standalone) {
+  .tabs { height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+}

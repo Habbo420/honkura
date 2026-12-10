@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "honkura"
-version = "0.0.34"
+version = "0.0.35"
 description = "Self-hosted manga and book reading server"
 requires-python = ">=3.12"
 dependencies = [
