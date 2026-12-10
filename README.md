@@ -58,7 +58,7 @@ On the server (any Linux box with Podman or Docker and git):
 ```bash
 git clone <your repo address> honkura && cd honkura
 cp .env.example .env            # optional settings, see below
-podman compose up -d --build    # first build takes a few minutes
+podman compose up -d --build    # first build takes a few minutes (needs `podman-compose` or `docker compose` installed)
 ```
 
 Then open `http://<server>:8000` and register: the first account becomes the admin. This starts Honkura, Suwayomi

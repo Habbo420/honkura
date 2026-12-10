@@ -41,7 +41,10 @@ RUN pip install --no-cache-dir /app/backend \
 COPY --from=novel /runner/node_modules /usr/local/lib/honkura-node_modules
 RUN ln -s /usr/local/lib/honkura-node_modules "$(python -c "import honkura.novelplugins as m, os; print(os.path.dirname(m.__file__))")/node_modules"
 
-USER honkura
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# Starts as root only to fix folder ownership, then runs Honkura as the "honkura" user.
+ENTRYPOINT ["docker-entrypoint.sh"]
 VOLUME ["/data", "/db"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"

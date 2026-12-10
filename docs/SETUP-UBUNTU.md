@@ -21,16 +21,10 @@ Lines starting with `$` are commands to type on the server; don't type the `$`.
 
 ## 1. Install a container tool
 
-Honkura ships as containers, so the server only needs a container tool. Use **one** of these.
+Honkura ships as containers (small sealed boxes that each hold one program, so nothing is installed loosely on your
+server and everything is started and stopped together). The server only needs a container tool. Use **one** of these.
 
-**Podman** (this is what the setup was tested with):
-
-```bash
-$ sudo apt update
-$ sudo apt install -y git podman podman-compose
-```
-
-**or Docker:**
+**Docker** (the usual choice on Ubuntu):
 
 ```bash
 $ sudo apt update
@@ -38,7 +32,16 @@ $ sudo apt install -y git docker.io docker-compose-v2
 $ sudo usermod -aG docker $USER      # then log out and back in
 ```
 
-Below, `podman compose` and `docker compose` work the same. Use the one you installed.
+**or Podman:**
+
+```bash
+$ sudo apt update
+$ sudo apt install -y git podman pipx
+$ pipx install podman-compose
+```
+
+Below, `docker compose` is used. If you chose Podman, type `podman-compose` instead (for example
+`podman-compose up -d --build`).
 
 ## 2. Download Honkura
 
@@ -50,24 +53,14 @@ $ cd honkura
 (If the repository is private, GitHub will ask you to log in. Use a personal access token as the password, or make the
 repository public.)
 
-## 3. Prepare the data folders
+## 3. Choose where your library lives
 
-Honkura keeps your files in `data/` and its database in `db/`. Create them and give the containers permission to write:
-
-```bash
-$ mkdir -p data/staging db
-```
-
-Then, **depending on your tool**:
-
-```bash
-$ podman unshare chown -R 1000:1000 data db     # Podman
-$ sudo chown -R 1000:1000 data db               # Docker
-```
+Honkura keeps your files in `data/` and its database in `db/`, both inside the `honkura` folder. Nothing to do if that
+is where you want them; they are created on first start and Honkura sets their permissions itself.
 
 Want your library on a bigger disk or RAID array? Mount it, then point the two paths in `compose.yaml`
-(`./data:/data` and `./db:/db`) at it, or make `data` and `db` symlinks to folders there. Repeat the permission step for
-those folders. Transmission downloads into `data/staging`, so keep that on the same disk as `data`.
+(`./data:/data` and `./db:/db`) at it. Transmission downloads into `data/staging`, so keep that on the same disk as
+`data`.
 
 ## 4. Settings file (optional)
 
@@ -80,13 +73,13 @@ Leave it as it is for now. Step 7 explains the one setting in it.
 ## 5. Start it
 
 ```bash
-$ podman compose up -d --build        # or: docker compose up -d --build
+$ docker compose up -d --build
 ```
 
 The first run downloads and builds everything, which takes a few minutes. When it ends, check:
 
 ```bash
-$ podman compose ps
+$ docker compose ps
 $ curl http://localhost:8000/api/v1/health
 ```
 
@@ -135,13 +128,13 @@ opening it to the internet. It also gives you a real https certificate, which ph
 
 - `HONKURA_SECURE_COOKIES=false` (default): you can use **both** `http://<server-ip>:8000` at home and the https address.
 - `HONKURA_SECURE_COOKIES=true`: only the https address works for logging in (a bit stricter). After changing, run
-  `podman compose up -d`.
+  `docker compose up -d`.
 
 **Friends:** in the Tailscale admin page, open the server's menu and choose **Share**. They make their own free Tailscale
 account, install the app and open your address. Then add their login under **Settings → Accounts**.
 
 **Only through Tailscale?** To stop the plain `http://<server-ip>:8000` address working on your home network, change
-the `app` port line in `compose.yaml` from `"8000:8000"` to `"127.0.0.1:8000:8000"` and run `podman compose up -d`.
+the `app` port line in `compose.yaml` from `"8000:8000"` to `"127.0.0.1:8000:8000"` and run `docker compose up -d`.
 `tailscale serve` keeps working.
 
 ## 8. Firewall
@@ -182,7 +175,7 @@ Only download things you have the right to download.
 ## 10. Start on boot
 
 - **Docker:** nothing to do. The containers restart on their own (including after a reboot).
-- **Podman:** run these once so the containers come back after a reboot, even when you're not logged in:
+- **Podman:** run these once so the containers come back after a reboot, even when you're not logged in (the `docker compose` commands in this guide become `podman-compose`):
   ```bash
   $ sudo loginctl enable-linger $USER
   $ systemctl --user enable --now podman-restart.service
@@ -193,7 +186,7 @@ Only download things you have the right to download.
 ```bash
 $ cd honkura
 $ git pull
-$ podman compose up -d --build        # or docker compose
+$ docker compose up -d --build
 ```
 
 Your data is kept, and the database upgrades itself when the new version starts.
@@ -206,32 +199,32 @@ Back up these, and you can rebuild everything else:
 - `db/` the database (accounts, library, reading progress); Honkura also saves a daily copy under `data/backups/`
 - the `suwayomi` volume, if you use manga extensions (it remembers the extension series)
 
-Restore a database copy: stop Honkura (`podman compose stop app`), then
-`podman compose run --rm app honkura restore /data/backups/<file name>`, and start it again.
+Restore a database copy: stop Honkura (`docker compose stop app`), then
+`docker compose run --rm -u honkura app honkura restore /data/backups/<file name>`, and start it again.
 
 A RAID array protects you from a failed disk, but not from deleting something by mistake or a corrupted database, so
 copy `data/` and `db/` somewhere else too.
 
-Forgot the admin password? `podman compose exec app honkura reset-password YOURNAME`
+Forgot the admin password? `docker compose exec -u honkura app honkura reset-password YOURNAME`
 
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
-| `Permission denied: '/data/manga'` in the logs | You skipped the permission step in **step 3**. Run it, then `podman compose up -d`. |
+| `Permission denied` on `data` or `db` | Honkura fixes folder permissions when it starts. Run `docker compose up -d` again and check `docker compose logs app`. |
 | Can't stay logged in over `http://` | `HONKURA_SECURE_COOKIES=true` is set. Set it to `false`, or use the https address. |
-| Torrents page says no program is set up, or "Could not reach Transmission" | Check `podman compose ps` shows `transmission` running. In Settings → Torrents the address should be `http://transmission:9091`. |
+| Torrents page says no program is set up, or "Could not reach Transmission" | Check `docker compose ps` shows `transmission` running. In Settings → Torrents the address should be `http://transmission:9091`. |
 | "Honkura can't see the downloaded file" | Transmission and Honkura must see the same folder. Keep `./data/staging` mounted in both services as in `compose.yaml`. |
-| Suwayomi says it can't connect | It needs about a minute to start. Check `podman compose logs suwayomi`. |
+| Suwayomi says it can't connect | It needs about a minute to start. Check `docker compose logs suwayomi`. |
 | Server runs out of memory | Remove the `suwayomi` service (see step 5). |
 | Novel plugins say "Node.js not found" | Only happens outside the container. Inside it, Node is built in; rebuild with `--build`. |
 
-Useful commands: `podman compose logs -f app` (live log), `podman compose restart app`, `podman compose down` (stop
+Useful commands: `docker compose logs -f app` (live log), `docker compose restart app`, `docker compose down` (stop
 everything, your data stays).
 
 ## Remove everything
 
 ```bash
-$ podman compose down -v       # stops and deletes the suwayomi/transmission volumes
+$ docker compose down -v       # stops and deletes the suwayomi/transmission volumes
 $ cd .. && rm -rf honkura      # also deletes data/ and db/, your library!
 ```

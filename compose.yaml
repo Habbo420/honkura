@@ -20,8 +20,8 @@ services:
       HONKURA_QBITTORRENT_URL: http://transmission:9091   # the torrent client's address (Transmission)
       HONKURA_TORRENT_SAVE_PATH: /data/staging/honkura   # Transmission saves here; the app sees the same folder
     volumes:
-      - ./data:/data:Z   # books, manga, uploads - back this up
-      - ./db:/db:Z       # the database - back this up
+      - ./data:/data:z   # books, manga, uploads - back this up
+      - ./db:/db:z       # the database - back this up
 
   # Suwayomi-Server runs Mihon-style extensions for Honkura (Settings -> Extensions).
   # It has no published port: only the app container can reach it, and its own web UI is off.
@@ -68,7 +68,7 @@ services:
       - "51413:51413/udp"
     volumes:
       - transmission:/config
-      - ./data/staging:/data/staging:Z
+      - ./data/staging:/data/staging:z
 
 volumes:
   suwayomi:
