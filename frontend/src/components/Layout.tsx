@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { MagnetPrompt } from "./Websites";
 import { useAuth } from "../auth";
 import { Icon } from "./ui";
@@ -15,6 +15,7 @@ const TABS = [
 /** Top-level areas: a side rail on wide screens, a bottom tab bar on phones. Extensions is for admins. */
 export default function Layout() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const tabs = TABS.filter((t) => !t.admin || user?.role === "admin");
   return (
     <div className="shell">
@@ -30,7 +31,8 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
-      <main className="content">
+      {/* On phones only this area scrolls (the tab bar never moves); a new page starts at the top. */}
+      <main className="content" key={pathname}>
         <MagnetPrompt />
         <Outlet />
       </main>

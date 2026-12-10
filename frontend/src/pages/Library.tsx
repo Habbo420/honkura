@@ -71,10 +71,14 @@ export default function LibraryPage() {
   useEffect(() => {
     const key = `scroll:${params.toString()}`;
     const saved = sessionStorage.getItem(key);
-    if (saved && list.data) window.scrollTo(0, Number(saved));
-    const save = () => sessionStorage.setItem(key, String(window.scrollY));
-    window.addEventListener("scroll", save, { passive: true });
-    return () => window.removeEventListener("scroll", save);
+    const box = document.querySelector<HTMLElement>(".shell > .content");
+    const inner = !!box && getComputedStyle(box).overflowY === "auto";  // phones scroll inside .content, wide screens scroll the page
+    const target: HTMLElement | Window = inner ? box! : window;
+    const pos = () => (inner ? box!.scrollTop : window.scrollY);
+    if (saved && list.data) target.scrollTo(0, Number(saved));
+    const save = () => sessionStorage.setItem(key, String(pos()));
+    target.addEventListener("scroll", save, { passive: true });
+    return () => target.removeEventListener("scroll", save);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.toString(), !!list.data]);
 

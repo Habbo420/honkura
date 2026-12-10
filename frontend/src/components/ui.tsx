@@ -91,7 +91,9 @@ export function Sentinel({ onVisible, active }: { onVisible: () => void; active:
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!active || !ref.current) return;
-    const obs = new IntersectionObserver((entries) => entries[0].isIntersecting && onVisible(), { rootMargin: "600px" });
+    const box = document.querySelector<HTMLElement>(".shell > .content");
+    const root = box && getComputedStyle(box).overflowY === "auto" ? box : null;  // phones scroll inside .content
+    const obs = new IntersectionObserver((entries) => entries[0].isIntersecting && onVisible(), { root, rootMargin: "600px" });
     obs.observe(ref.current);
     return () => obs.disconnect();
   }, [onVisible, active]);
