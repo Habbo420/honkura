@@ -40,74 +40,80 @@ export default function BrowsePage() {
   if (!enabled.length && !hasTorrents && !sites.length && !canEditSites) {
     return (
       <div className="page">
-          <h1>Browse</h1>
         <Empty title="No sources turned on">An admin can turn sources on in Settings, or add some under Extensions.</Empty>
       </div>
     );
   }
   const source = enabled.find((s) => s.id === sourceId) ?? enabled[0];
-  const onSource = !all && !site && !!source;
+
+  const current = all ? "all" : site ? `site-${site.id}` : source ? String(source.id) : "";
+  const pickSource = (v: string) => {
+    if (v === "__add") { setAdding(true); return; }
+    set({ source: v, q: null, tab: null });
+  };
+  const sourceSelect = (
+    <select className="source-select" value={current} onChange={(e) => pickSource(e.target.value)} aria-label="Source">
+      {current === "" && <option value="">Choose a source</option>}
+      {enabled.length > 1 && <option value="all">All sources</option>}
+      {enabled.length > 0 && (
+        <optgroup label="Extensions">
+          {enabled.map((s) => <option key={s.id} value={String(s.id)}>{s.name}{s.health !== "ok" ? " (having trouble)" : ""}</option>)}
+        </optgroup>
+      )}
+      {sites.length > 0 && (
+        <optgroup label="Websites">
+          {sites.map((w) => <option key={w.id} value={`site-${w.id}`}>{w.name}</option>)}
+        </optgroup>
+      )}
+      {canEditSites && <option value="__add">+ Add a website…</option>}
+    </select>
+  );
+  const searchBox = (placeholder: string, autoFocus = false) => (
+    <form className="search" onSubmit={(e) => { e.preventDefault(); set({ q: input.trim() || null }); }}>
+      <Icon name="search" size={18} />
+      <input type="search" placeholder={placeholder} value={input} onChange={(e) => setInput(e.target.value)} aria-label={placeholder} autoFocus={autoFocus} />
+    </form>
+  );
 
   return (
     <div className="browse">
-      <header className="browse-head">
-        <h1>Browse</h1>
-        <div className="source-tabs" role="tablist" aria-label="Sources">
-          {enabled.length > 1 && (
-            <button role="tab" aria-selected={all} className={all ? "on" : ""} onClick={() => set({ source: "all", tab: null })}>
-              <Icon name="search" size={16} /> All sources
-            </button>
-          )}
-          {enabled.map((s) => (
-            <button key={s.id} role="tab" aria-selected={onSource && s.id === source.id} className={onSource && s.id === source.id ? "on" : ""}
-              onClick={() => set({ source: String(s.id), q: null })}>
-              <span className={`health-dot ${s.health}`} title={healthText(s)} /> {s.name}
-            </button>
-          ))}
-          {sites.map((w) => (
-            <button key={w.id} role="tab" aria-selected={site?.id === w.id} className={site?.id === w.id ? "on" : ""}
-              onClick={() => set({ source: `site-${w.id}`, q: null })}>
-              <Icon name="compass" size={16} /> {w.name}
-            </button>
-          ))}
-          {canEditSites && <button role="tab" aria-selected={false} onClick={() => setAdding(true)} title="Add a website">
-            <Icon name="plus" size={16} /> Website
-          </button>}
-        </div>
-      </header>
       {adding && <AddWebsite onClose={() => setAdding(false)} />}
-      {site ? <WebsiteView key={site.id} site={site} torrents={hasTorrents} canEdit={canEditSites} /> : !source ? (
-        <Empty title="Nothing to browse yet">Add a website with “+ Website”, or ask an admin to turn on sources under Extensions.</Empty>
+      {site ? (
+        <>
+          <div className="browse-controls">{sourceSelect}</div>
+          <WebsiteView key={site.id} site={site} torrents={hasTorrents} canEdit={canEditSites} />
+        </>
+      ) : !source ? (
+        <>
+          {canEditSites && <div className="browse-controls">{sourceSelect}</div>}
+          <Empty title="Nothing to browse yet">Add a website from the list above, or ask an admin to turn on sources under Extensions.</Empty>
+        </>
       ) : all ? (
         <>
-          <div className="toolbar">
-            <form className="search" onSubmit={(e) => { e.preventDefault(); set({ q: input.trim() || null }); }}>
-              <Icon name="search" size={18} />
-              <input type="search" placeholder="Search every source" value={input} onChange={(e) => setInput(e.target.value)}
-                aria-label="Search every source" autoFocus />
-            </form>
+          <div className="browse-controls">
+            {searchBox("Search every source", true)}
+            {sourceSelect}
           </div>
           {q ? <AllResults key={q} q={q} /> : <Empty title="Search every source at once">Results are grouped by source.</Empty>}
         </>
-      ) : <>
-      {source.health !== "ok" && (
-        <div className="warn-box">
-          {source.name} is having trouble, so some results may be missing. Last error: {source.last_error ?? "unknown"}
-        </div>
+      ) : (
+        <>
+          <div className="browse-controls">
+            {searchBox(`Search ${source.name}`)}
+            {sourceSelect}
+            <div className="segmented">
+              <button className={tab === "popular" ? "on" : ""} onClick={() => set({ tab: null, q: null })}>Popular</button>
+              <button className={tab === "latest" ? "on" : ""} onClick={() => set({ tab: "latest", q: null })}>Latest</button>
+            </div>
+          </div>
+          {source.health !== "ok" && (
+            <div className="warn-box">
+              {source.name} is having trouble, so some results may be missing. Last error: {source.last_error ?? "unknown"}
+            </div>
+          )}
+          <Results key={`${source.id}-${tab}-${q}`} source={source} tab={tab} q={q} />
+        </>
       )}
-      <div className="toolbar">
-        <form className="search" onSubmit={(e) => { e.preventDefault(); set({ q: input.trim() || null }); }}>
-          <Icon name="search" size={18} />
-          <input type="search" placeholder={`Search ${source.name}`} value={input} onChange={(e) => setInput(e.target.value)}
-            aria-label={`Search ${source.name}`} />
-        </form>
-        <div className="segmented">
-          <button className={tab === "popular" ? "on" : ""} onClick={() => set({ tab: null, q: null })}>Popular</button>
-          <button className={tab === "latest" ? "on" : ""} onClick={() => set({ tab: "latest", q: null })}>Latest</button>
-        </div>
-      </div>
-      <Results key={`${source.id}-${tab}-${q}`} source={source} tab={tab} q={q} />
-      </>}
     </div>
   );
 }
@@ -156,10 +162,6 @@ function Card({ sourceId, s }: { sourceId: number; s: RemoteSeries }) {
       {s.author && <div className="item-sub">{s.author}</div>}
     </Link>
   );
-}
-
-function healthText(s: SourceInfo) {
-  return s.health === "ok" ? "Working" : `Having trouble: ${s.last_error ?? ""}`;
 }
 
 function Results({ source, tab, q }: { source: SourceInfo; tab: Tab; q: string }) {

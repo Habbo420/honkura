@@ -25,22 +25,30 @@ type Tab = "extensions" | "sources" | "repos";
 export default function ExtensionsPage() {
   const { user } = useAuth();
   const [kind, setKind] = useState<"manga" | "novel">(() => (localStorage.getItem("honkura.extKind") === "novel" ? "novel" : "manga"));
+  const [tab, setTab] = useState<Tab>("extensions");
+  const [filter, setFilter] = useState("");
   if (user?.role !== "admin") return <div className="page"><Empty title="Admins only" /></div>;
   const pick = (k: "manga" | "novel") => { localStorage.setItem("honkura.extKind", k); setKind(k); };
   return (
     <div className="page extensions">
-      <h1>Extensions</h1>
+      {(kind === "novel" || tab !== "repos") && (
+        <div className="toolbar">
+          <div className="search">
+            <Icon name="search" size={18} />
+            <input type="search" placeholder="Search by name or language code" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Search extensions" />
+          </div>
+        </div>
+      )}
       <div className="segmented" role="tablist" aria-label="Kind of extension">
         <button role="tab" aria-selected={kind === "manga"} className={kind === "manga" ? "on" : ""} onClick={() => pick("manga")}>Manga extensions</button>
         <button role="tab" aria-selected={kind === "novel"} className={kind === "novel" ? "on" : ""} onClick={() => pick("novel")}>Novel plugins</button>
       </div>
-      {kind === "manga" ? <MangaExtensions /> : <NovelPlugins />}
+      {kind === "manga" ? <MangaExtensions tab={tab} setTab={setTab} filter={filter} /> : <NovelPlugins filter={filter} />}
     </div>
   );
 }
 
-function MangaExtensions() {
-  const [tab, setTab] = useState<Tab>("extensions");
+function MangaExtensions({ tab, setTab, filter }: { tab: Tab; setTab: (t: Tab) => void; filter: string }) {
   const status = useQuery({ queryKey: ["suwayomi", "status"], queryFn: () => api<SuwayomiStatus>("/suwayomi/status") });
   return (
     <>
@@ -59,8 +67,8 @@ function MangaExtensions() {
             <button role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}>Sources in Browse</button>
             <button role="tab" aria-selected={tab === "repos"} className={tab === "repos" ? "on" : ""} onClick={() => setTab("repos")}>Repositories</button>
           </div>
-          {tab === "extensions" && <ExtensionList onSources={() => setTab("sources")} />}
-          {tab === "sources" && <SourceList />}
+          {tab === "extensions" && <ExtensionList filter={filter} onSources={() => setTab("sources")} />}
+          {tab === "sources" && <SourceList filter={filter} />}
           {tab === "repos" && <Repos />}
         </>
       )}
@@ -69,9 +77,8 @@ function MangaExtensions() {
 }
 
 /** LNReader-style novel plugins: add a plugin list, install plugins, each becomes a source in Browse. */
-function NovelPlugins() {
+function NovelPlugins({ filter }: { filter: string }) {
   const qc = useQueryClient();
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [repo, setRepo] = useState("");
@@ -129,10 +136,6 @@ function NovelPlugins() {
       {!repos.data?.length ? <Empty title="No plugin list yet">Paste the address of a plugin list above.</Empty> : (
         <>
           <div className="toolbar">
-            <div className="search">
-              <Icon name="search" size={18} />
-              <input type="search" placeholder="Filter by name or language" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter plugins" />
-            </div>
             <button className="btn small" onClick={() => { setRefresh(true); qc.invalidateQueries({ queryKey: ["novel", "plugins"] }); }}>Refresh</button>
           </div>
           {plugins.isLoading ? <Spinner /> : shown.length === 0 ? <Empty title="Nothing matches" /> : (
@@ -159,9 +162,8 @@ function NovelPlugins() {
   );
 }
 
-function ExtensionList({ onSources }: { onSources: () => void }) {
+function ExtensionList({ onSources, filter }: { onSources: () => void; filter: string }) {
   const qc = useQueryClient();
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [refresh, setRefresh] = useState(false);
@@ -196,10 +198,6 @@ function ExtensionList({ onSources }: { onSources: () => void }) {
   return (
     <>
       <div className="toolbar">
-        <div className="search">
-          <Icon name="search" size={18} />
-          <input type="search" placeholder="Filter by name or language code" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter extensions" />
-        </div>
         <button className="btn small" onClick={() => { setRefresh(true); qc.invalidateQueries({ queryKey: ["suwayomi", "extensions"] }); }}>
           Check repositories for updates
         </button>
@@ -251,9 +249,8 @@ function ExtRow({ e, busy, children }: { e: Extension; busy: boolean; children: 
   );
 }
 
-function SourceList() {
+function SourceList({ filter }: { filter: string }) {
   const qc = useQueryClient();
-  const [filter, setFilter] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [hideAdult, setHideAdult] = useHideAdult();
@@ -283,13 +280,7 @@ function SourceList() {
     <>
       <p className="muted small">One extension often has a source per language. Tick the ones you want in Browse.
         Taking one out keeps the chapters already downloaded from it.</p>
-      <div className="toolbar">
-        <div className="search">
-          <Icon name="search" size={18} />
-          <input type="search" placeholder="Filter by name or language code (en, es…)" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter sources" />
-        </div>
-        <HideAdultToggle hide={hideAdult} set={setHideAdult} />
-      </div>
+      <HideAdultToggle hide={hideAdult} set={setHideAdult} />
       <ErrorBox error={list.error ?? error} />
       {list.isLoading ? <Spinner /> : !shown.length ? <Empty title="No sources">Install an extension first.</Empty> : (
         <ul className="ext-list">

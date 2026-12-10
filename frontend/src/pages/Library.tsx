@@ -91,6 +91,12 @@ export default function LibraryPage() {
           <h2>Filters</h2>
           <button className="icon-btn" onClick={() => setShowPanel(false)} aria-label="Close filters"><Icon name="close" /></button>
         </div>
+        <div className="panel-section show-options">
+          <label className="toggle"><input type="checkbox" checked={unread} onChange={(e) => set({ unread: e.target.checked ? "1" : null })} /> Unread only</label>
+          <label className="toggle" title="Also show titles other people added that are not in your library">
+            <input type="checkbox" checked={scope === "all"} onChange={(e) => set({ scope: e.target.checked ? "all" : null })} /> Whole server
+          </label>
+        </div>
         <FolderTree selected={folder} onSelect={(id) => set({ folder: id ? String(id) : null })} />
         {!!titles.data?.length && (
           <details className="panel-section facet titles">
@@ -155,13 +161,6 @@ export default function LibraryPage() {
               <button key={v} role="tab" aria-selected={kind === v} className={kind === v ? "on" : ""} onClick={() => set({ kind: v || null })}>{label}</button>
             ))}
           </div>
-          <button className={`pill-toggle${unread ? " on" : ""}`} aria-pressed={unread} onClick={() => set({ unread: unread ? null : "1" })}>
-            {unread && <Icon name="check" size={16} />} Unread
-          </button>
-          <button className={`pill-toggle${scope === "all" ? " on" : ""}`} aria-pressed={scope === "all"} onClick={() => set({ scope: scope === "all" ? null : "all" })}
-            title="Also show titles that other people added and you have not put in your library">
-            {scope === "all" && <Icon name="check" size={16} />} Whole server
-          </button>
           {activeFilters.map((p) => (
             <button key={p} className="chip" onClick={() => set({ [p]: null })}>
               {p === "folder" ? `Folder: ${folderName ?? "…"}` : `${p}: ${params.get(p)}`} <Icon name="close" size={14} />
