@@ -579,3 +579,8 @@ form.toolbar .search .icon + input { padding-left: 2.2rem; }
   .content { order: 1; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding-bottom: 1.5rem; }
   .tab { min-height: var(--tabbar); }
 }
+
+/* full-width controls, in line with the search box */
+.chips-row .segmented { width: 100%; }
+.chips-row .segmented button { flex: 1 1 0; }
+.page.extensions .toolbar > .btn { flex: 1 1 100%; min-height: 44px; }
