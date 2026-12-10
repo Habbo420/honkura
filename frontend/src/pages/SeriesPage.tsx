@@ -119,6 +119,12 @@ export default function SeriesPage() {
               .filter(Boolean).join(" · ")}
           </p>
           {s.tags.length > 0 && <div className="tags">{s.tags.map((t) => <Link key={t} className="tag" to={`/?tag=${encodeURIComponent(t)}`}>{t}</Link>)}</div>}
+          {!readTarget && s.sources.length === 0 && (
+            <p className="notice">
+              There is nothing to read here yet. This series came from MangaDex, which Honkura no longer includes, so its chapters can't be fetched.
+              {user?.role === "admin" ? " Scroll down to Sources and choose \"Link to a source\" to find it in one of your extensions." : " Ask the admin to link it to an extension."}
+            </p>
+          )}
           <div className="actions">
             {readTarget && (
               <Link className="btn primary" to={`/read/chapter/${readTarget.chapter.id}${readTarget.page ? `?page=${readTarget.page}` : ""}`}>

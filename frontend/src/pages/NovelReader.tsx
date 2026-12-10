@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, deviceName, formatNumber, type ChapterDetail } from "../api";
 import { ErrorBox, Icon, Spinner } from "../components/ui";
+import { Check, Chips, FloatingBack, ReaderSeek, ReaderSheet, ReaderTop, Stepper, useFullscreen, useWakeLock } from "../components/readerkit";
 
 type Theme = "light" | "sepia" | "dark";
-type Settings = { size: number; theme: Theme; serif: boolean; width: number };
-const DEFAULTS: Settings = { size: 19, theme: "dark", serif: true, width: 42 };
+type Settings = { size: number; theme: Theme; serif: boolean; width: number; spacing: number; keepAwake: boolean; showProgress: boolean };
+const DEFAULTS: Settings = { size: 19, theme: "dark", serif: true, width: 42, spacing: 1.75, keepAwake: false, showProgress: true };
 
 function load(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("honkura-novel") ?? "{}") }; } catch { return DEFAULTS; }
@@ -32,6 +33,9 @@ export default function NovelReader({ chapterId }: { chapterId: number }) {
   });
   const [settings, setSettings] = useState<Settings>(load);
   const [controls, setControls] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [tab, setTab] = useState<"text" | "general">("text");
+  const [full, toggleFull] = useFullscreen();
   const [percent, setPercent] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
@@ -83,13 +87,14 @@ export default function NovelReader({ chapterId }: { chapterId: number }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key === "Escape") exit();
+      if (e.key === "Escape") { if (sheet) setSheet(false); else exit(); }
       else if (e.key === "m") setControls((c) => !c);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  useWakeLock(settings.keepAwake);
   function change(next: Settings) { setSettings(next); localStorage.setItem("honkura-novel", JSON.stringify(next)); }
 
   if (chapter.error || text.error) return <div className="reader-error"><ErrorBox error={chapter.error ?? text.error} /><button className="btn" onClick={exit}>Back</button></div>;
@@ -100,7 +105,7 @@ export default function NovelReader({ chapterId }: { chapterId: number }) {
     <div className={`reader novel theme-${settings.theme}`}>
       <div className="novel-scroll" ref={box} onScroll={onScroll}
         onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) setControls((v) => !v); }}>
-        <article className="novel-text" style={{ fontSize: `${settings.size}px`, maxWidth: `${settings.width}rem`, fontFamily: settings.serif ? "Georgia, 'Times New Roman', serif" : "system-ui, sans-serif" }}>
+        <article className="novel-text" style={{ fontSize: `${settings.size}px`, lineHeight: settings.spacing, maxWidth: `${settings.width}rem`, fontFamily: settings.serif ? "Georgia, 'Times New Roman', serif" : "system-ui, sans-serif" }}>
           <h2 className="novel-title">{c.title || `Chapter ${formatNumber(c.number)}`}</h2>
           <div dangerouslySetInnerHTML={{ __html: text.data }} />
           <div className="novel-end">
@@ -110,38 +115,47 @@ export default function NovelReader({ chapterId }: { chapterId: number }) {
           </div>
         </article>
       </div>
-      {!controls && <div className="page-pill">{Math.round(percent)}%</div>}
+      {!controls && !sheet && <FloatingBack onBack={exit} label="Back to series" />}
+      {!controls && settings.showProgress && <div className="page-pill">{Math.round(percent)}%</div>}
       {controls && (
         <>
-          <div className="reader-bar top">
-            <button className="icon-btn" onClick={exit} aria-label="Back to series"><Icon name="back" /></button>
-            <div className="reader-title">
-              <strong>{c.series_title}</strong>
-              <span>Chapter {formatNumber(c.number)}{c.title ? ` · ${c.title}` : ""}</span>
-            </div>
-          </div>
+          <ReaderTop title={c.series_title} subtitle={`Chapter ${formatNumber(c.number)}${c.title ? ` · ${c.title}` : ""}`} onBack={exit} backLabel="Back to series">
+            <button className="icon-btn" onClick={toggleFull} aria-label={full ? "Leave full screen" : "Full screen"}><Icon name={full ? "close" : "expand"} /></button>
+            <button className="icon-btn" onClick={() => setSheet(true)} aria-label="Reader settings"><Icon name="settings" /></button>
+          </ReaderTop>
           <div className="reader-bar bottom">
-            <div className="row">
-              <input type="range" min={0} max={100} value={Math.round(percent)} aria-label="Position in chapter"
-                onChange={(e) => { const el = box.current; if (el) el.scrollTop = ((el.scrollHeight - el.clientHeight) * Number(e.target.value)) / 100; }} />
-              <span className="small">{Math.round(percent)}%</span>
-            </div>
+            <ReaderSeek label="Position in chapter" min={0} max={100} value={Math.round(percent)} text={`${Math.round(percent)}%`}
+              onChange={(v) => { const el = box.current; if (el) el.scrollTop = ((el.scrollHeight - el.clientHeight) * v) / 100; }} />
             <div className="row">
               <button className="btn ghost small grow" disabled={!c.prev_id} onClick={() => go(c.prev_id)}>Previous chapter</button>
               <button className="btn ghost small grow" disabled={!c.next_id} onClick={() => go(c.next_id)}>Next chapter</button>
             </div>
-            <div className="row novel-opts">
-              <button className="btn ghost small" aria-label="Smaller text" onClick={() => change({ ...settings, size: Math.max(12, settings.size - 1) })}>A−</button>
-              <button className="btn ghost small" aria-label="Larger text" onClick={() => change({ ...settings, size: Math.min(34, settings.size + 1) })}>A+</button>
-              <select value={settings.theme} onChange={(e) => change({ ...settings, theme: e.target.value as Theme })} aria-label="Theme">
-                <option value="dark">Dark</option><option value="sepia">Sepia</option><option value="light">Light</option>
-              </select>
-              <select value={settings.serif ? "serif" : "sans"} onChange={(e) => change({ ...settings, serif: e.target.value === "serif" })} aria-label="Font">
-                <option value="serif">Serif</option><option value="sans">Sans-serif</option>
-              </select>
-            </div>
           </div>
         </>
+      )}
+      {sheet && (
+        <ReaderSheet label="Reader settings" tab={tab} onTab={setTab} onClose={() => setSheet(false)}
+          tabs={[{ id: "text", label: "Text" }, { id: "general", label: "General" }]}>
+          {tab === "text" && (
+            <>
+              <Chips label="Color mode" value={settings.theme} onChange={(v) => change({ ...settings, theme: v })} options={[["light", "Light"], ["sepia", "Sepia"], ["dark", "Dark"]]} />
+              <Chips label="Font face" value={settings.serif ? "serif" : "sans"} onChange={(v) => change({ ...settings, serif: v === "serif" })} options={[["serif", "Serif"], ["sans", "Sans serif"]]} />
+              <Stepper label="Font size" text={`${settings.size}`} minusDisabled={settings.size <= 12} plusDisabled={settings.size >= 34}
+                onMinus={() => change({ ...settings, size: Math.max(12, settings.size - 1) })} onPlus={() => change({ ...settings, size: Math.min(34, settings.size + 1) })} />
+              <Stepper label="Line spacing" text={`${Math.round(settings.spacing * 100)}%`} minusDisabled={settings.spacing <= 1.2} plusDisabled={settings.spacing >= 2.4}
+                onMinus={() => change({ ...settings, spacing: Math.max(1.2, Math.round((settings.spacing - 0.1) * 10) / 10) })}
+                onPlus={() => change({ ...settings, spacing: Math.min(2.4, Math.round((settings.spacing + 0.1) * 10) / 10) })} />
+              <Chips label="Text width" value={settings.width} onChange={(v) => change({ ...settings, width: v })} options={[[32, "Narrow"], [42, "Medium"], [56, "Wide"]]} />
+            </>
+          )}
+          {tab === "general" && (
+            <>
+              <Check label="Fullscreen" checked={full} onChange={toggleFull} />
+              <Check label="Keep screen on" checked={settings.keepAwake} onChange={(v) => change({ ...settings, keepAwake: v })} />
+              <Check label="Show reading progress" checked={settings.showProgress} onChange={(v) => change({ ...settings, showProgress: v })} />
+            </>
+          )}
+        </ReaderSheet>
       )}
     </div>
   );

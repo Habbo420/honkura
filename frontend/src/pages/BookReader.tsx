@@ -4,9 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import ePub, { type Book as EpubBook, type Rendition, type NavItem } from "epubjs";
 import { api, deviceName, type ProgressState } from "../api";
 import { ErrorBox, Icon, Spinner } from "../components/ui";
+import { Check, Chips, FloatingBack, ReaderSeek, ReaderSheet, ReaderTop, Stepper, useFullscreen, useWakeLock } from "../components/readerkit";
 
 type Theme = "light" | "sepia" | "dark";
-type Prefs = { theme: Theme; size: number; spacing: number; font: string; flow: "paginated" | "scrolled" };
+type Prefs = { theme: Theme; size: number; spacing: number; font: string; flow: "paginated" | "scrolled"; align: "original" | "left" | "justify"; margins: boolean; keepAwake: boolean; showProgress: boolean };
+type PanelTab = "toc" | "search" | "text" | "general";
 
 const THEMES: Record<Theme, { bg: string; fg: string; link: string }> = {
   light: { bg: "#ffffff", fg: "#1d1d1f", link: "#2b5fd9" },
@@ -25,6 +27,7 @@ body { font-size: ${size} !important; }
 body *:not(img):not(svg):not(svg *) { background-color: transparent !important; color: ${t.fg} !important; line-height: ${p.spacing} !important; }
 p, li, blockquote, dd, dt, td, th, div:not(:has(*)) { font-size: ${size} !important; }
 ${p.font ? `body, body *:not(img):not(svg) { font-family: ${p.font} !important; }` : ""}
+${p.align === "original" ? "" : `p, li, blockquote, dd, dt, div:not(:has(*)) { text-align: ${p.align} !important; ${p.align === "justify" ? "hyphens: auto !important; -webkit-hyphens: auto !important;" : ""} }`}
 a, a * { color: ${t.link} !important; }
 img, svg { max-width: 100% !important; height: auto !important; }
 `;
@@ -62,7 +65,7 @@ function resolveToc(book: EpubBook, href: string): string {
   return hit ? hit.href + tail : href;
 }
 const FONTS = [
-  { value: "", label: "Book's own font" },
+  { value: "", label: "Book's own" },
   { value: "Georgia, 'Times New Roman', serif", label: "Serif" },
   { value: "system-ui, -apple-system, 'Segoe UI', sans-serif", label: "Sans serif" },
   { value: "'Atkinson Hyperlegible', Verdana, sans-serif", label: "Easy to read" },
@@ -70,7 +73,7 @@ const FONTS = [
 
 function loadPrefs(): Prefs {
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return { theme: dark ? "dark" : "light", size: 100, spacing: 1.5, font: "", flow: "paginated",
+  return { theme: dark ? "dark" : "light", size: 100, spacing: 1.5, font: "", flow: "paginated", align: "original", margins: true, keepAwake: false, showProgress: true,
     ...JSON.parse(localStorage.getItem("honkura-book-prefs") ?? "{}") };
 }
 
@@ -88,7 +91,10 @@ export default function BookReader() {
   const [error, setError] = useState<unknown>(null);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   prefsRef.current = prefs;
-  const [panel, setPanel] = useState<"toc" | "settings" | "search" | null>(null);
+  const [panel, setPanel] = useState<PanelTab | null>(null);
+  const [full, toggleFull] = useFullscreen();
+  const [drag, setDrag] = useState<number | null>(null);
+  useWakeLock(prefs.keepAwake);
   const [controls, setControls] = useState(false);
   const [toc, setToc] = useState<NavItem[]>([]);
   const [percent, setPercent] = useState<number | null>(null);
@@ -149,8 +155,9 @@ export default function BookReader() {
     });
     // Taps inside the book: left third back, right third forward, middle shows the controls.
     r.on("click", (e: MouseEvent) => {
-      const win = (e.view ?? window) as Window;
-      const x = (e.clientX % win.innerWidth) / win.innerWidth;
+      // The page text sits in one very wide strip of columns; only the position within the visible page matters.
+      const w = viewer.current?.clientWidth || window.innerWidth;
+      const x = (((e.clientX % w) + w) % w) / w;
       if (x < 0.3) r.prev(); else if (x > 0.7) r.next(); else setControls((c) => !c);
     });
     r.on("keydown", (e: KeyboardEvent) => handleKey(e));
@@ -170,8 +177,8 @@ export default function BookReader() {
     for (const c of r.getContents() as unknown as { document: Document }[]) applyStyle(c.document, prefs);
     // Different spacing or font changes how the text flows into pages: measure the pages again.
     const t = window.setTimeout(() => { try { r.resize(viewer.current?.clientWidth ?? 800, viewer.current?.clientHeight ?? 600); } catch { /* not displayed yet */ } }, 80);
-    return () => window.clearTimeout(t);
     localStorage.setItem("honkura-book-prefs", JSON.stringify(prefs));
+    return () => window.clearTimeout(t);
   }, [prefs, ready]);
 
   useEffect(() => {
@@ -184,7 +191,7 @@ export default function BookReader() {
     });
     obs.observe(el);
     return () => { obs.disconnect(); window.clearTimeout(t); };
-  }, [ready, prefs.flow]);
+  }, [ready, prefs.flow, prefs.margins]);
 
   const handleKey = useCallback((e: KeyboardEvent) => {
     const r = rendition.current;
@@ -202,25 +209,27 @@ export default function BookReader() {
     const book = bookRef.current;
     const where = fromToc && book ? resolveToc(book, target) : target;
     rendition.current?.display(where).catch(() => undefined);
-    if (window.innerWidth < 800) setPanel(null);
+    setPanel(null);
   };
+
+  const seek = (pct: number) => {
+    const book = bookRef.current;
+    setDrag(null);
+    if (!book || !locationsReady.current) return;
+    const cfi = book.locations.cfiFromPercentage(pct / 100);
+    if (cfi) rendition.current?.display(cfi).catch(() => undefined);
+  };
+
+  const PANEL_TABS: { id: PanelTab; label: string }[] = [
+    { id: "toc", label: "Contents" }, { id: "search", label: "Search" }, { id: "text", label: "Text" }, { id: "general", label: "General" },
+  ];
+  const open = (t: PanelTab) => setPanel(panel === t ? null : t);
 
   return (
     <div className={`reader book theme-${prefs.theme}`}>
-      <div className={`book-layout ${panel ? "with-panel" : ""}`}>
-        {panel && (
-          <aside className="book-panel">
-            <div className="panel-head">
-              <h3>{panel === "toc" ? "Contents" : panel === "search" ? "Search" : "Display"}</h3>
-              <button className="icon-btn" onClick={() => setPanel(null)} aria-label="Close panel"><Icon name="close" /></button>
-            </div>
-            {panel === "toc" && <TocList items={toc} onPick={(h) => go(h, true)} />}
-            {panel === "search" && <SearchPanel book={bookRef.current} onPick={go} />}
-            {panel === "settings" && <DisplaySettings prefs={prefs} setPrefs={setPrefs} />}
-          </aside>
-        )}
+      <div className="book-layout">
         <div className="book-main">
-          <div ref={viewer} className="epub-viewer" />
+          <div ref={viewer} className={`epub-viewer${prefs.margins ? "" : " tight"}`} />
           {!ready && !error && <Spinner full />}
           {error ? <div className="reader-error"><ErrorBox error={error} /><button className="btn" onClick={exit}>Back</button></div> : null}
           {prefs.flow === "paginated" && ready && (
@@ -232,18 +241,35 @@ export default function BookReader() {
         </div>
       </div>
 
-      {(controls || panel) && (
-        <div className="reader-bar top">
-          <button className="icon-btn" onClick={exit} aria-label="Back to book"><Icon name="back" /></button>
-          <div className="reader-title"><strong>{title}</strong><span>{chapterLabel}</span></div>
-          <button className="icon-btn" onClick={() => setPanel(panel === "toc" ? null : "toc")} aria-label="Contents"><Icon name="toc" /></button>
-          <button className="icon-btn" onClick={() => setPanel(panel === "search" ? null : "search")} aria-label="Search"><Icon name="search" /></button>
-          <button className="icon-btn" onClick={() => setPanel(panel === "settings" ? null : "settings")} aria-label="Display settings"><Icon name="text" /></button>
-        </div>
+      {controls && (
+        <>
+          <ReaderTop title={title || "Book"} subtitle={chapterLabel} onBack={exit} backLabel="Back to book">
+            <button className="icon-btn" onClick={() => open("toc")} aria-label="Contents"><Icon name="toc" /></button>
+            <button className="icon-btn" onClick={() => open("search")} aria-label="Search"><Icon name="search" /></button>
+            <button className="icon-btn" onClick={toggleFull} aria-label={full ? "Leave full screen" : "Full screen"}><Icon name={full ? "close" : "expand"} /></button>
+            <button className="icon-btn" onClick={() => open("text")} aria-label="Display settings"><Icon name="settings" /></button>
+          </ReaderTop>
+          <div className="reader-bar bottom">
+            <ReaderSeek label="Position in book" min={0} max={100} value={Math.round(drag ?? percent ?? 0)} onChange={setDrag} onCommit={seek}
+              text={percent === null && drag === null ? "…" : `${Math.round(drag ?? percent ?? 0)}%`} />
+          </div>
+        </>
       )}
-      <div className="book-status">{chapterLabel && <span>{chapterLabel}</span>}{percent !== null && <span>{Math.round(percent)}%</span>}</div>
-      {!controls && !panel && ready && (
-        <button className="show-controls" onClick={() => setControls(true)} aria-label="Show controls"><Icon name="menu" size={18} /></button>
+      {!controls && !panel && <FloatingBack onBack={exit} label="Back to book" />}
+      {prefs.showProgress && !controls && <div className="book-status">{chapterLabel && <span>{chapterLabel}</span>}{percent !== null && <span>{Math.round(percent)}%</span>}</div>}
+      {panel && (
+        <ReaderSheet label="Book settings" tab={panel} onTab={setPanel} onClose={() => setPanel(null)} tabs={PANEL_TABS} tall={panel === "toc" || panel === "search"}>
+          {panel === "toc" && <TocList items={toc} onPick={(h) => go(h, true)} />}
+          {panel === "search" && <SearchPanel book={bookRef.current} onPick={go} />}
+          {panel === "text" && <DisplaySettings prefs={prefs} setPrefs={setPrefs} />}
+          {panel === "general" && (
+            <>
+              <Check label="Fullscreen" checked={full} onChange={toggleFull} />
+              <Check label="Keep screen on" checked={prefs.keepAwake} onChange={(v) => setPrefs({ ...prefs, keepAwake: v })} />
+              <Check label="Show reading progress" checked={prefs.showProgress} onChange={(v) => setPrefs({ ...prefs, showProgress: v })} />
+            </>
+          )}
+        </ReaderSheet>
       )}
     </div>
   );
@@ -310,31 +336,19 @@ function SearchPanel({ book, onPick }: { book: EpubBook | null; onPick: (cfi: st
 }
 
 function DisplaySettings({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Prefs) => void }) {
+  const set = (patch: Partial<Prefs>) => setPrefs({ ...prefs, ...patch });
+  const r1 = (n: number) => Math.round(n * 10) / 10;
   return (
-    <div className="form display-settings">
-      <div className="segmented" role="radiogroup" aria-label="Theme">
-        {(["light", "sepia", "dark"] as Theme[]).map((t) => (
-          <button key={t} className={`theme-swatch ${t} ${prefs.theme === t ? "on" : ""}`} aria-pressed={prefs.theme === t}
-            onClick={() => setPrefs({ ...prefs, theme: t })}>{t[0].toUpperCase() + t.slice(1)}</button>
-        ))}
-      </div>
-      <label>Text size: {prefs.size}%
-        <input type="range" min={70} max={200} step={10} value={prefs.size} onChange={(e) => setPrefs({ ...prefs, size: Number(e.target.value) })} />
-      </label>
-      <label>Line spacing: {prefs.spacing}
-        <input type="range" min={1} max={2.4} step={0.1} value={prefs.spacing} onChange={(e) => setPrefs({ ...prefs, spacing: Number(e.target.value) })} />
-      </label>
-      <label>Font
-        <select value={prefs.font} onChange={(e) => setPrefs({ ...prefs, font: e.target.value })}>
-          {FONTS.map((f) => <option key={f.label} value={f.value}>{f.label}</option>)}
-        </select>
-      </label>
-      <label>Page turning
-        <select value={prefs.flow} onChange={(e) => setPrefs({ ...prefs, flow: e.target.value as Prefs["flow"] })}>
-          <option value="paginated">Pages</option>
-          <option value="scrolled">Scroll</option>
-        </select>
-      </label>
-    </div>
+    <>
+      <Chips label="Page flipping" value={prefs.flow} onChange={(v) => set({ flow: v })} options={[["paginated", "Pages"], ["scrolled", "Scroll"]]} />
+      <Chips label="Color mode" value={prefs.theme} onChange={(v) => set({ theme: v })} options={[["light", "Light"], ["sepia", "Sepia"], ["dark", "Dark"]]} />
+      <Chips label="Font face" value={prefs.font} onChange={(v) => set({ font: v })} options={FONTS.map((f) => [f.value, f.label] as [string, string])} />
+      <Stepper label="Font size" text={`${prefs.size}%`} minusDisabled={prefs.size <= 70} plusDisabled={prefs.size >= 250}
+        onMinus={() => set({ size: Math.max(70, prefs.size - 10) })} onPlus={() => set({ size: Math.min(250, prefs.size + 10) })} />
+      <Stepper label="Line spacing" text={`${Math.round(prefs.spacing * 100)}%`} minusDisabled={prefs.spacing <= 1} plusDisabled={prefs.spacing >= 2.4}
+        onMinus={() => set({ spacing: Math.max(1, r1(prefs.spacing - 0.1)) })} onPlus={() => set({ spacing: Math.min(2.4, r1(prefs.spacing + 0.1)) })} />
+      <Chips label="Text align" value={prefs.align} onChange={(v) => set({ align: v })} options={[["original", "Original"], ["left", "Left"], ["justify", "Justified"]]} />
+      <Check label="Page margins" checked={prefs.margins} onChange={(v) => set({ margins: v })} />
+    </>
   );
 }

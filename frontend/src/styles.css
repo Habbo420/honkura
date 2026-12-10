@@ -293,13 +293,6 @@ table.users tr.disabled td:first-child { text-decoration: line-through; color: v
 .reader.manga.bg-white { background: #fff; }
 .reader-back { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 8px; z-index: 2; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 999px; background: rgb(0 0 0 / 45%); color: #eee; cursor: pointer; opacity: .75; }
 .reader-back:hover { opacity: 1; }
-.sheet-backdrop { position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / 50%); display: flex; align-items: flex-end; justify-content: center; }
-.reader-sheet { width: 100%; max-width: 560px; max-height: 80vh; overflow-y: auto; background: #1b1c21; color: #eee; border-radius: 16px 16px 0 0; padding: .8rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
-.sheet-head { display: flex; align-items: center; gap: .5rem; justify-content: space-between; margin-bottom: .4rem; }
-.sheet-head .segmented { flex: 1; }
-.sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 48px; border-bottom: 1px solid #2a2b31; }
-.sheet-row select { width: auto; max-width: 60%; background: #26272d; color: #eee; border-color: #3a3b42; }
-.sheet-row input[type="checkbox"] { width: 22px; height: 22px; }
 .sheet-note { margin: .4rem 0; }
 .page-pill { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: rgb(0 0 0 / 60%); color: #ddd; font-size: .78rem; padding: 2px 10px; border-radius: 999px; pointer-events: none; }
 .end-card { display: grid; gap: .8rem; justify-items: center; text-align: center; padding: 2rem; background: #18191d; border-radius: 14px; color: #eee; margin: 2rem auto; max-width: 360px; }
@@ -453,7 +446,61 @@ label.toggle.small { min-height: 32px; font-size: .85rem; }
 .reader-bar .row { flex-wrap: nowrap; }
 .novel-opts .btn { min-width: 44px; padding-inline: .5rem; }
 .novel-opts select { flex: 1 1 0; min-width: 0; }
-.reader-sheet .segmented { background: #26272d; border-color: #3a3b42; }
-.reader-sheet .segmented button { color: #b8b9c0; background: transparent; }
-.reader-sheet .segmented button.on { background: #3b3d4a; color: #fff; }
-.reader-sheet .segmented button { font-size: .85rem; padding-inline: .4rem; }
+
+/* ---- one look for all readers (manga, book, novel) ---- */
+.reader, .sheet-backdrop, .reader-bar {
+  --rd-surface: #221d38; --rd-surface-2: #2d2748; --rd-line: #4a4566; --rd-text: #e8e3f7; --rd-muted: #a9a3c4;
+  --rd-accent: #b79bff; --rd-accent-bg: #43377a;
+}
+.reader-bar { background: rgb(26 22 44 / 95%); color: var(--rd-text); }
+.reader-bar .icon-btn:hover { background: rgb(255 255 255 / 10%); }
+.reader-bar input[type="range"], .reader-sheet input[type="range"] { accent-color: var(--rd-accent); }
+.reader-bar .btn.ghost { color: var(--rd-text); }
+.reader-bar .seek-row { display: flex; align-items: center; gap: .6rem; }
+.reader-bar .seek-text { min-width: 4.5rem; text-align: right; color: var(--rd-muted); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / 28%); display: flex; align-items: flex-end; justify-content: center; }
+.reader-sheet { width: 100%; max-width: 640px; max-height: 62vh; display: flex; flex-direction: column; background: var(--rd-surface); color: var(--rd-text);
+  border-radius: 28px 28px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / 45%); }
+.reader-sheet.tall { max-height: 82vh; min-height: 55vh; }
+.sheet-tabs { display: flex; align-items: stretch; border-bottom: 1px solid var(--rd-line); padding: 0 .4rem 0 .6rem; flex: none; }
+.sheet-tabs [role="tab"] { flex: 1; border: 0; background: transparent; color: var(--rd-text); font: inherit; font-weight: 600; padding: 1rem .4rem .8rem; cursor: pointer;
+  border-bottom: 3px solid transparent; margin-bottom: -1px; border-radius: 0; }
+.sheet-tabs [role="tab"].on { color: var(--rd-accent); border-bottom-color: var(--rd-accent); }
+.sheet-close { align-self: center; color: var(--rd-text); }
+.sheet-body { overflow-y: auto; padding: .6rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+.sheet-group { margin: .5rem 0 1rem; }
+.sheet-title { margin: 0 0 .55rem; font-size: .98rem; font-weight: 600; color: var(--rd-text); display: flex; justify-content: space-between; }
+.sheet-value { color: var(--rd-muted); font-weight: 400; }
+.sheet-section { margin: 1.1rem 0 .2rem; font-size: .9rem; font-weight: 600; color: var(--rd-muted); }
+.sheet-note { margin: .4rem 0 1rem; color: var(--rd-muted); font-size: .85rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip { border: 1px solid var(--rd-line); background: transparent; color: var(--rd-text); font: inherit; font-size: .95rem; padding: .5rem 1rem; border-radius: 10px; cursor: pointer; min-height: 40px; }
+.chip.on { background: var(--rd-accent-bg); color: var(--rd-accent); border-color: var(--rd-accent-bg); }
+.check-row { display: flex; align-items: center; gap: .9rem; min-height: 48px; cursor: pointer; }
+.check-row input { position: absolute; opacity: 0; pointer-events: none; }
+.check-row .box { width: 28px; height: 28px; flex: none; border-radius: 7px; border: 2px solid var(--rd-line); display: grid; place-items: center; color: #1b1433; }
+.check-row input:checked + .box { background: var(--rd-accent); border-color: var(--rd-accent); }
+.check-row input:focus-visible + .box { outline: 2px solid var(--rd-accent); outline-offset: 2px; }
+.stepper { display: flex; align-items: center; gap: 1rem; }
+.stepper output { min-width: 4.5rem; text-align: center; font-size: 1.05rem; }
+.round-btn { width: 44px; height: 44px; border-radius: 999px; border: 2px solid var(--rd-text); background: transparent; color: var(--rd-text); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.round-btn:disabled { opacity: .35; cursor: default; }
+.reader-sheet .toc button, .reader-sheet .hits button { color: var(--rd-text); }
+.reader-sheet .toc button:hover, .reader-sheet .hits button:hover { background: var(--rd-surface-2); }
+.reader-sheet input[type="search"] { background: var(--rd-surface-2); color: var(--rd-text); border-color: var(--rd-line); }
+.reader-sheet .btn { background: var(--rd-surface-2); color: var(--rd-text); border-color: var(--rd-line); }
+.reader-sheet .muted { color: var(--rd-muted); }
+.reader-back { background: rgb(26 22 44 / 70%); color: var(--rd-text); width: 40px; height: 40px; }
+.manga-page.anim, .webtoon img.anim { animation: pagein .16s ease-out; }
+@keyframes pagein { from { opacity: .2; } to { opacity: 1; } }
+.filter-layer { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+.epub-viewer { inset: 3rem 3rem 2.2rem; }
+.epub-viewer.tight { inset: 3rem .8rem 2.2rem; }
+@media (max-width: 700px) { .epub-viewer { inset: 3rem 1rem 2.2rem; } .epub-viewer.tight { inset: 3rem .3rem 2.2rem; } }
+.reader.manga .manga-page, .reader.manga .webtoon img { filter: var(--page-filter, none); }
+.reader.manga.bg-auto { background: #000; }
+@media (prefers-color-scheme: light) { .reader.manga.bg-auto { background: #fff; } }
+.book-status { z-index: 1; }
+.reader.book .reader-sheet { }
+.reader.novel.theme-light .reader-back, .reader.book.theme-light .reader-back, .reader.book.theme-sepia .reader-back, .reader.novel.theme-sepia .reader-back { background: rgb(26 22 44 / 55%); }
+.notice { margin: .6rem 0; padding: .7rem .9rem; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: .92rem; max-width: 46rem; }

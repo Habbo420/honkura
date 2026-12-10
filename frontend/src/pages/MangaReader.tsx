@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, deviceName, formatNumber, type ChapterDetail } from "../api";
 import { ErrorBox, Icon, Spinner } from "../components/ui";
+import { Check, Chips, FloatingBack, ReaderSeek, ReaderSheet, ReaderTop, SheetSlider, SheetTitle, useFullscreen, useWakeLock } from "../components/readerkit";
 
 // ---------- settings (modelled on the Mihon reader) ----------
 
@@ -10,15 +11,17 @@ type Mode = "default" | "ltr" | "rtl" | "vertical" | "webtoon" | "webtoon-gaps";
 type Orientation = "default" | "free" | "portrait" | "landscape" | "locked-portrait" | "locked-landscape" | "reverse-portrait";
 type Nav = "default" | "lshaped" | "kindle" | "edge" | "leftright" | "disabled";
 type Scale = "fit-screen" | "stretch" | "fit-width" | "fit-height" | "original";
-type Bg = "black" | "gray" | "white";
+type Bg = "black" | "gray" | "white" | "auto";
 type Settings = {
   mode: Mode; orientation: Orientation;           // remembered per series
-  nav: Nav; invertTap: boolean; scale: Scale; bg: Bg; showPage: boolean; keepAwake: boolean; autoNext: boolean; padding: number;
+  nav: Nav; invertTap: boolean; scale: Scale; bg: Bg; showPage: boolean; keepAwake: boolean; autoNext: boolean; padding: number; animate: boolean;
+  customBrightness: boolean; brightness: number; customColor: boolean; colorHex: string; colorAlpha: number; grayscale: boolean; inverted: boolean;
 };
 const GLOBAL_KEY = "honkura-reader-v2";
 const DEFAULTS: Settings = {
   mode: "default", orientation: "default", nav: "default", invertTap: false, scale: "fit-screen", bg: "black",
-  showPage: true, keepAwake: false, autoNext: true, padding: 0,
+  showPage: true, keepAwake: false, autoNext: true, padding: 0, animate: true,
+  customBrightness: false, brightness: 70, customColor: false, colorHex: "#ff9900", colorAlpha: 25, grayscale: false, inverted: false,
 };
 
 function loadSettings(seriesId: number | undefined): Settings {
@@ -148,25 +151,8 @@ export default function MangaReader() {
   }, [page, atEnd, goChapter, chapter.data]);
 
   // ----- screen: full screen, keep awake, rotation -----
-  const [full, setFull] = useState(!!document.fullscreenElement);
-  useEffect(() => {
-    const on = () => setFull(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", on);
-    return () => document.removeEventListener("fullscreenchange", on);
-  }, []);
-  function toggleFull() {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
-    else document.documentElement.requestFullscreen().catch(() => undefined);
-  }
-  useEffect(() => {
-    if (!settings.keepAwake || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    const get = () => navigator.wakeLock.request("screen").then((l) => { lock = l; }).catch(() => undefined);
-    get();
-    const vis = () => { if (document.visibilityState === "visible") get(); };
-    document.addEventListener("visibilitychange", vis);
-    return () => { document.removeEventListener("visibilitychange", vis); lock?.release().catch(() => undefined); };
-  }, [settings.keepAwake]);
+  const [full, toggleFull] = useFullscreen();
+  useWakeLock(settings.keepAwake);
   useEffect(() => {
     const o = screen.orientation as ScreenOrientation & { lock?: (t: string) => Promise<void> };
     const wanted: Record<Orientation, string | null> = {
@@ -235,12 +221,17 @@ export default function MangaReader() {
   if (chapter.error || pages.error) return <div className="reader-error"><ErrorBox error={chapter.error ?? pages.error} /><button className="btn" onClick={exit}>Back</button></div>;
   if (!chapter.data || !pages.data) return <div className="reader"><Spinner full /></div>;
   const c = chapter.data;
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const bgName = settings.bg === "auto" ? (dark ? "black" : "white") : settings.bg;
+  const filters = [settings.customBrightness ? `brightness(${settings.brightness}%)` : "", settings.grayscale ? "grayscale(1)" : "", settings.inverted ? "invert(1)" : ""].filter(Boolean).join(" ");
+  const filterStyle = filters ? ({ "--page-filter": filters } as React.CSSProperties) : undefined;
   const endCard = (active: boolean) => (
     <EndCard chapter={c} active={active && settings.autoNext} onNext={() => goChapter(c.next_id)} onExit={exit} />
   );
 
   return (
-    <div className={`reader manga scale-${settings.scale} bg-${settings.bg}`}>
+    <div className={`reader manga scale-${settings.scale} bg-${bgName}`} style={filterStyle}>
+      {settings.customColor && <div className="filter-layer" style={{ background: settings.colorHex, opacity: settings.colorAlpha / 100, mixBlendMode: "multiply" }} />}
       {webtoon ? (
         <Webtoon key={chapterId} urls={urls} startPage={page} onPage={setPage} onTap={(e) => {
           const a = zone(settings.nav, e.clientX / window.innerWidth, e.clientY / window.innerHeight, false, settings.invertTap);
@@ -252,37 +243,28 @@ export default function MangaReader() {
       ) : (
         <div className="page-stage" onClick={onTap} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {atEnd ? endCard(true) : (
-            <img key={urls[page - 1]} src={urls[page - 1]} alt={`Page ${page}`} className="manga-page" draggable={false} />
+            <img key={urls[page - 1]} src={urls[page - 1]} alt={`Page ${page}`} className={`manga-page${settings.animate ? " anim" : ""}`} draggable={false} />
           )}
         </div>
       )}
 
       {!controls && !sheet && (
-        <button className="reader-back" onClick={exit} aria-label="Back to series"><Icon name="back" size={22} /></button>
+        <FloatingBack onBack={exit} label="Back to series" />
       )}
       {!controls && settings.showPage && !webtoon && !atEnd && <div className="page-pill">{page} / {count}</div>}
       {!controls && settings.showPage && webtoon && <div className="page-pill">{page} / {count}</div>}
 
       {controls && (
         <>
-          <div className="reader-bar top">
-            <button className="icon-btn" onClick={exit} aria-label="Back to series"><Icon name="back" /></button>
-            <div className="reader-title">
-              <strong>{c.series_title}</strong>
-              <span>Chapter {formatNumber(c.number)}{c.title ? ` · ${c.title}` : ""}</span>
-            </div>
-            <button className="icon-btn" onClick={toggleFull} aria-label={full ? "Leave full screen" : "Full screen"}>
-              <Icon name={full ? "close" : "expand"} />
-            </button>
+          <ReaderTop title={c.series_title} subtitle={`Chapter ${formatNumber(c.number)}${c.title ? ` · ${c.title}` : ""}`} onBack={exit} backLabel="Back to series">
+            <button className="icon-btn" onClick={toggleFull} aria-label={full ? "Leave full screen" : "Full screen"}><Icon name={full ? "close" : "expand"} /></button>
             <button className="icon-btn" onClick={() => setSheet(true)} aria-label="Reader settings"><Icon name="settings" /></button>
-          </div>
+          </ReaderTop>
           <div className="reader-bar bottom">
             <div className="row">
               <button className="btn ghost small" disabled={!c.prev_id} onClick={() => goChapter(c.prev_id)}>Previous chapter</button>
-              <input type="range" min={1} max={count} value={page} aria-label="Page"
-                style={{ direction: rtl ? "rtl" : "ltr" }}
-                onChange={(e) => { setAtEnd(false); setPage(Number(e.target.value)); if (webtoon) document.getElementById(`p${e.target.value}`)?.scrollIntoView(); }} />
-              <span className="small">{page} / {count}</span>
+              <ReaderSeek label="Page" min={1} max={count} value={page} rtl={rtl && !webtoon} text={`${page} / ${count}`}
+                onChange={(v) => { setAtEnd(false); setPage(v); if (webtoon) document.getElementById(`p${v}`)?.scrollIntoView(); }} />
               <button className="btn ghost small" disabled={!c.next_id} onClick={() => goChapter(c.next_id)}>Next chapter</button>
             </div>
           </div>
@@ -361,67 +343,60 @@ function Webtoon({ urls, startPage, onPage, onTap, footer, gaps, padding, onFoot
 function ReaderSettings({ settings, onChange, onClose, full, onFull }: {
   settings: Settings; onChange: (p: Partial<Settings>) => void; onClose: () => void; full: boolean; onFull: () => void;
 }) {
-  const [tab, setTab] = useState<"reading" | "general" | "webtoon">("reading");
-  const select = <K extends keyof Settings>({ label, k, options }: { label: string; k: K; options: [Settings[K], string][] }) => (
-    <label className="sheet-row" key={label}>
-      <span>{label}</span>
-      <select value={String(settings[k])} onChange={(e) => {
-        const o = options.find(([v]) => String(v) === e.target.value);
-        if (o) onChange({ [k]: o[0] } as Partial<Settings>);
-      }}>
-        {options.map(([v, t]) => <option key={String(v)} value={String(v)}>{t}</option>)}
-      </select>
-    </label>
-  );
-  const sw = (label: string, checked: boolean, set: (v: boolean) => void) => (
-    <label className="sheet-row" key={label}><span>{label}</span><input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} /></label>
-  );
+  const [tab, setTab] = useState<"reading" | "general" | "filter">("reading");
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="reader-sheet" role="dialog" aria-label="Reader settings" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-head">
-          <div className="segmented" role="tablist">
-            <button role="tab" aria-selected={tab === "reading"} className={tab === "reading" ? "on" : ""} onClick={() => setTab("reading")}>Reading mode</button>
-            <button role="tab" aria-selected={tab === "general"} className={tab === "general" ? "on" : ""} onClick={() => setTab("general")}>General</button>
-            <button role="tab" aria-selected={tab === "webtoon"} className={tab === "webtoon" ? "on" : ""} onClick={() => setTab("webtoon")}>Long strip</button>
-          </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close settings"><Icon name="close" /></button>
-        </div>
-        {tab === "reading" && (
-          <>
-            {select({ label: "Reading mode", k: "mode", options: [
-              ["default", "Default (right to left)"], ["ltr", "Left to right"], ["rtl", "Right to left"], ["vertical", "Vertical"],
-              ["webtoon", "Long strip"], ["webtoon-gaps", "Long strip with gaps"]] })}
-            {select({ label: "Orientation", k: "orientation", options: [
-              ["default", "Default"], ["free", "Free"], ["portrait", "Portrait"], ["landscape", "Landscape"],
-              ["locked-portrait", "Locked portrait"], ["locked-landscape", "Locked landscape"], ["reverse-portrait", "Reverse portrait"]] })}
-            <p className="muted small sheet-note">Rotation locking only works in full screen on most phones, and not on every browser.</p>
-            {select({ label: "Tap zones", k: "nav", options: [
-              ["default", "Default"], ["lshaped", "L-shaped"], ["kindle", "Kindle-ish"], ["edge", "Edge"],
-              ["leftright", "Right and left"], ["disabled", "Disabled"]] })}
-            {sw("Invert tap zones", settings.invertTap, (v) => onChange({ invertTap: v }))}
-            {select({ label: "Page scale", k: "scale", options: [
-              ["fit-screen", "Fit screen"], ["stretch", "Stretch"], ["fit-width", "Fit width"],
-              ["fit-height", "Fit height"], ["original", "Original size"]] })}
-          </>
-        )}
-        {tab === "general" && (
-          <>
-            {select({ label: "Background color", k: "bg", options: [["black", "Black"], ["gray", "Gray"], ["white", "White"]] })}
-            {sw("Show page number", settings.showPage, (v) => onChange({ showPage: v }))}
-            {sw("Full screen", full, onFull)}
-            {sw("Keep screen on", settings.keepAwake, (v) => onChange({ keepAwake: v }))}
-            {sw("Go to the next chapter automatically", settings.autoNext, (v) => onChange({ autoNext: v }))}
-          </>
-        )}
-        {tab === "webtoon" && (
-          <>
-            {select({ label: "Side padding", k: "padding", options: [[0, "None"], [5, "5%"], [10, "10%"], [15, "15%"], [20, "20%"], [25, "25%"]] })}
-            <p className="muted small sheet-note">Long strip settings apply when the reading mode is Long strip. Tapping the top or bottom of the
-              screen scrolls (the tap zones above apply).</p>
-          </>
-        )}
-      </div>
-    </div>
+    <ReaderSheet label="Reader settings" tab={tab} onTab={setTab} onClose={onClose} tall
+      tabs={[{ id: "reading", label: "Reading mode" }, { id: "general", label: "General" }, { id: "filter", label: "Custom filter" }]}>
+      {tab === "reading" && (
+        <>
+          <SheetTitle>For this series</SheetTitle>
+          <Chips label="Reading mode" value={settings.mode} onChange={(v) => onChange({ mode: v })} options={[
+            ["default", "Default"], ["ltr", "Paged (left to right)"], ["rtl", "Paged (right to left)"], ["vertical", "Paged (vertical)"],
+            ["webtoon", "Long strip"], ["webtoon-gaps", "Long strip with gaps"]]} />
+          <Chips label="Rotation" value={settings.orientation} onChange={(v) => onChange({ orientation: v })} options={[
+            ["default", "Default"], ["free", "Free"], ["portrait", "Portrait"], ["landscape", "Landscape"],
+            ["locked-portrait", "Locked portrait"], ["locked-landscape", "Locked landscape"], ["reverse-portrait", "Reverse portrait"]]} />
+          <p className="sheet-note">Rotation locking only works in full screen on most phones, and not on every browser.</p>
+          <h4 className="sheet-section">Paged</h4>
+          <Chips label="Tap zones" value={settings.nav} onChange={(v) => onChange({ nav: v })} options={[
+            ["default", "Default"], ["lshaped", "L shaped"], ["kindle", "Kindle-ish"], ["edge", "Edge"], ["leftright", "Right and Left"], ["disabled", "Disabled"]]} />
+          <Check label="Invert tap zones" checked={settings.invertTap} onChange={(v) => onChange({ invertTap: v })} />
+          <Chips label="Page scale" value={settings.scale} onChange={(v) => onChange({ scale: v })} options={[
+            ["fit-screen", "Fit screen"], ["stretch", "Stretch"], ["fit-width", "Fit width"], ["fit-height", "Fit height"], ["original", "Original size"]]} />
+          <h4 className="sheet-section">Long strip</h4>
+          <Chips label="Side padding" value={settings.padding} onChange={(v) => onChange({ padding: v })}
+            options={[[0, "None"], [5, "5%"], [10, "10%"], [15, "15%"], [20, "20%"], [25, "25%"]]} />
+        </>
+      )}
+      {tab === "general" && (
+        <>
+          <Chips label="Background color" value={settings.bg} onChange={(v) => onChange({ bg: v })}
+            options={[["black", "Black"], ["gray", "Gray"], ["white", "White"], ["auto", "Auto"]]} />
+          <Check label="Show page number" checked={settings.showPage} onChange={(v) => onChange({ showPage: v })} />
+          <Check label="Fullscreen" checked={full} onChange={onFull} />
+          <Check label="Keep screen on" checked={settings.keepAwake} onChange={(v) => onChange({ keepAwake: v })} />
+          <Check label="Animate page transitions" checked={settings.animate} onChange={(v) => onChange({ animate: v })} />
+          <Check label="Go to the next chapter automatically" checked={settings.autoNext} onChange={(v) => onChange({ autoNext: v })} />
+        </>
+      )}
+      {tab === "filter" && (
+        <>
+          <Check label="Custom brightness" checked={settings.customBrightness} onChange={(v) => onChange({ customBrightness: v })} />
+          {settings.customBrightness && <SheetSlider label="Brightness" min={10} max={100} step={5} value={settings.brightness} text={`${settings.brightness}%`} onChange={(v) => onChange({ brightness: v })} />}
+          <Check label="Custom color filter" checked={settings.customColor} onChange={(v) => onChange({ customColor: v })} />
+          {settings.customColor && (
+            <>
+              <div className="sheet-group">
+                <SheetTitle>Color</SheetTitle>
+                <input type="color" value={settings.colorHex} aria-label="Filter color" onChange={(e) => onChange({ colorHex: e.target.value })} />
+              </div>
+              <SheetSlider label="Strength" min={5} max={80} step={5} value={settings.colorAlpha} text={`${settings.colorAlpha}%`} onChange={(v) => onChange({ colorAlpha: v })} />
+            </>
+          )}
+          <Check label="Grayscale" checked={settings.grayscale} onChange={(v) => onChange({ grayscale: v })} />
+          <Check label="Inverted" checked={settings.inverted} onChange={(v) => onChange({ inverted: v })} />
+        </>
+      )}
+    </ReaderSheet>
   );
 }
