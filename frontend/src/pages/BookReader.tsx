@@ -8,11 +8,59 @@ import { ErrorBox, Icon, Spinner } from "../components/ui";
 type Theme = "light" | "sepia" | "dark";
 type Prefs = { theme: Theme; size: number; spacing: number; font: string; flow: "paginated" | "scrolled" };
 
-const THEMES: Record<Theme, { body: Record<string, string> }> = {
-  light: { body: { background: "#ffffff", color: "#1d1d1f" } },
-  sepia: { body: { background: "#f4ecd8", color: "#5b4636" } },
-  dark: { body: { background: "#16171b", color: "#d9d9de" } },
+const THEMES: Record<Theme, { bg: string; fg: string; link: string }> = {
+  light: { bg: "#ffffff", fg: "#1d1d1f", link: "#2b5fd9" },
+  sepia: { bg: "#f4ecd8", fg: "#5b4636", link: "#8a4b14" },
+  dark: { bg: "#16171b", fg: "#d9d9de", link: "#8ab4ff" },
 };
+
+/** The look of the book text. Books bring their own styles for fonts, spacing and colours, so every rule is
+ * !important: that is the only way the reader's settings win over them. */
+function readerCss(p: Prefs): string {
+  const t = THEMES[p.theme];
+  const size = `calc(1rem * ${p.size / 100})`;
+  return `
+html, body { background: ${t.bg} !important; color: ${t.fg} !important; }
+body { font-size: ${size} !important; }
+body *:not(img):not(svg):not(svg *) { background-color: transparent !important; color: ${t.fg} !important; line-height: ${p.spacing} !important; }
+p, li, blockquote, dd, dt, td, th, div:not(:has(*)) { font-size: ${size} !important; }
+${p.font ? `body, body *:not(img):not(svg) { font-family: ${p.font} !important; }` : ""}
+a, a * { color: ${t.link} !important; }
+img, svg { max-width: 100% !important; height: auto !important; }
+`;
+}
+function applyStyle(doc: Document, p: Prefs) {
+  let el = doc.getElementById("honkura-style");
+  if (!el) {
+    el = doc.createElement("style");
+    el.id = "honkura-style";
+    doc.head.appendChild(el);
+  }
+  el.textContent = readerCss(p);
+}
+
+/** Contents entries can point (relative to the contents file, which may sit in another folder) at a spine file
+ * the plain lookup does not find. Work out the real target, or fall back to matching on the file name. */
+function resolveToc(book: EpubBook, href: string): string {
+  const [path, hash] = href.split("#");
+  const pk = book.packaging as unknown as { navPath?: string; ncxPath?: string };
+  const navPath = pk?.navPath || pk?.ncxPath || "";
+  const dir = navPath.includes("/") ? navPath.slice(0, navPath.lastIndexOf("/") + 1) : "";
+  const norm = (u: string) => {
+    const out: string[] = [];
+    for (const part of u.split("/")) { if (part === "..") out.pop(); else if (part && part !== ".") out.push(part); }
+    return out.join("/");
+  };
+  const tail = hash ? `#${hash}` : "";
+  for (const c of [path, norm(dir + path), norm(path)]) {
+    const item = book.spine.get(c) ?? book.spine.get(decodeURI(c));
+    if (item) return item.href + tail;
+  }
+  const name = decodeURI(path.split("/").pop() ?? "");
+  const items = (book.spine as unknown as { spineItems: { href: string }[] }).spineItems;
+  const hit = items.find((i) => decodeURI(i.href.split("/").pop() ?? "") === name);
+  return hit ? hit.href + tail : href;
+}
 const FONTS = [
   { value: "", label: "Book's own font" },
   { value: "Georgia, 'Times New Roman', serif", label: "Serif" },
@@ -35,9 +83,11 @@ export default function BookReader() {
   const viewer = useRef<HTMLDivElement>(null);
   const bookRef = useRef<EpubBook | null>(null);
   const rendition = useRef<Rendition | null>(null);
+  const prefsRef = useRef<Prefs>(null as unknown as Prefs);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
+  prefsRef.current = prefs;
   const [panel, setPanel] = useState<"toc" | "settings" | "search" | null>(null);
   const [controls, setControls] = useState(false);
   const [toc, setToc] = useState<NavItem[]>([]);
@@ -55,10 +105,10 @@ export default function BookReader() {
     const book = ePub(`/api/v1/books/${bookId}/file/epub`, { openAs: "epub", requestCredentials: true } as never);
     bookRef.current = book;
     const r = book.renderTo(viewer.current!, {
-      width: "100%", height: "100%", flow: prefs.flow, spread: "auto", allowScriptedContent: false,
+      width: "100%", height: "100%", flow: prefs.flow, spread: "none", allowScriptedContent: false,
     } as never);
     rendition.current = r;
-    for (const [name, style] of Object.entries(THEMES)) r.themes.register(name, style);
+    r.hooks.content.register((contents: { document: Document }) => applyStyle(contents.document, prefsRef.current));
 
     (async () => {
       try {
@@ -117,13 +167,24 @@ export default function BookReader() {
   useEffect(() => {
     const r = rendition.current;
     if (!r) return;
-    r.themes.select(prefs.theme);
-    r.themes.fontSize(`${prefs.size}%`);
-    r.themes.override("line-height", String(prefs.spacing));
-    if (prefs.font) r.themes.override("font-family", prefs.font);
-    else r.themes.override("font-family", "inherit");
+    for (const c of r.getContents() as unknown as { document: Document }[]) applyStyle(c.document, prefs);
+    // Different spacing or font changes how the text flows into pages: measure the pages again.
+    const t = window.setTimeout(() => { try { r.resize(viewer.current?.clientWidth ?? 800, viewer.current?.clientHeight ?? 600); } catch { /* not displayed yet */ } }, 80);
+    return () => window.clearTimeout(t);
     localStorage.setItem("honkura-book-prefs", JSON.stringify(prefs));
   }, [prefs, ready]);
+
+  useEffect(() => {
+    const el = viewer.current;
+    if (!el || !ready) return;
+    let t: number | undefined;
+    const obs = new ResizeObserver(() => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => { try { rendition.current?.resize(el.clientWidth, el.clientHeight); } catch { /* ignore */ } }, 120);
+    });
+    obs.observe(el);
+    return () => { obs.disconnect(); window.clearTimeout(t); };
+  }, [ready, prefs.flow]);
 
   const handleKey = useCallback((e: KeyboardEvent) => {
     const r = rendition.current;
@@ -137,8 +198,10 @@ export default function BookReader() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [handleKey]);
 
-  const go = (target: string) => {
-    rendition.current?.display(target);
+  const go = (target: string, fromToc = false) => {
+    const book = bookRef.current;
+    const where = fromToc && book ? resolveToc(book, target) : target;
+    rendition.current?.display(where).catch(() => undefined);
     if (window.innerWidth < 800) setPanel(null);
   };
 
@@ -151,7 +214,7 @@ export default function BookReader() {
               <h3>{panel === "toc" ? "Contents" : panel === "search" ? "Search" : "Display"}</h3>
               <button className="icon-btn" onClick={() => setPanel(null)} aria-label="Close panel"><Icon name="close" /></button>
             </div>
-            {panel === "toc" && <TocList items={toc} onPick={go} />}
+            {panel === "toc" && <TocList items={toc} onPick={(h) => go(h, true)} />}
             {panel === "search" && <SearchPanel book={bookRef.current} onPick={go} />}
             {panel === "settings" && <DisplaySettings prefs={prefs} setPrefs={setPrefs} />}
           </aside>
