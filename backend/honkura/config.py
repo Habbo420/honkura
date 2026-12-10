@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     # Prowlarr (torrent search) and qBittorrent (downloads). Starting values only; admins change
     # them in Settings. compose.yaml fills these in when the torrent services are turned on.
     prowlarr_url: str = ""
-    qbittorrent_url: str = ""
+    qbittorrent_url: str = "http://127.0.0.1:9091"  # Transmission on this same machine (its default port)
     # Where qBittorrent should save Honkura's torrents, as qBittorrent sees the folder.
     torrent_save_path: str = ""
 
