@@ -60,8 +60,6 @@ function MangaExtensions({ tab, setTab, filter }: { tab: Tab; setTab: (t: Tab) =
         </div>
       ) : (
         <>
-          <p className="muted small">Suwayomi {status.data.version} runs the extensions. Honkura ships with none: you choose
-            the repositories, and you are responsible for what you add.</p>
           <div className="segmented" role="tablist">
             <button role="tab" aria-selected={tab === "extensions"} className={tab === "extensions" ? "on" : ""} onClick={() => setTab("extensions")}>Extensions</button>
             <button role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}>Sources in Browse</button>
