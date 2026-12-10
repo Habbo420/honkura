@@ -7,7 +7,7 @@ import { ErrorBox, Icon, Spinner } from "../components/ui";
 import { Check, Chips, FloatingBack, ReaderSeek, ReaderSheet, ReaderTop, Stepper, useFullscreen, useWakeLock } from "../components/readerkit";
 
 type Theme = "light" | "sepia" | "dark";
-type Prefs = { theme: Theme; size: number; spacing: number; font: string; flow: "paginated" | "scrolled"; align: "original" | "left" | "justify"; margins: boolean; keepAwake: boolean; showProgress: boolean };
+type Prefs = { theme: Theme; size: number; spacing: number; font: string; flow: "paginated" | "scrolled"; spread: "auto" | "none"; align: "original" | "left" | "justify"; margins: boolean; keepAwake: boolean; showProgress: boolean };
 type PanelTab = "toc" | "search" | "text" | "general";
 
 const THEMES: Record<Theme, { bg: string; fg: string; link: string }> = {
@@ -73,7 +73,7 @@ const FONTS = [
 
 function loadPrefs(): Prefs {
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return { theme: dark ? "dark" : "light", size: 100, spacing: 1.5, font: "", flow: "paginated", align: "original", margins: true, keepAwake: false, showProgress: true,
+  return { theme: dark ? "dark" : "light", size: 100, spacing: 1.5, font: "", flow: "paginated", spread: "auto", align: "original", margins: true, keepAwake: false, showProgress: true,
     ...JSON.parse(localStorage.getItem("honkura-book-prefs") ?? "{}") };
 }
 
@@ -111,7 +111,7 @@ export default function BookReader() {
     const book = ePub(`/api/v1/books/${bookId}/file/epub`, { openAs: "epub", requestCredentials: true } as never);
     bookRef.current = book;
     const r = book.renderTo(viewer.current!, {
-      width: "100%", height: "100%", flow: prefs.flow, spread: "none", allowScriptedContent: false,
+      width: "100%", height: "100%", flow: prefs.flow, spread: prefs.spread, allowScriptedContent: false,
     } as never);
     rendition.current = r;
     r.hooks.content.register((contents: { document: Document }) => applyStyle(contents.document, prefsRef.current));
@@ -175,6 +175,7 @@ export default function BookReader() {
     const r = rendition.current;
     if (!r) return;
     for (const c of r.getContents() as unknown as { document: Document }[]) applyStyle(c.document, prefs);
+    try { (r as unknown as { spread: (s: string, min?: number) => void }).spread(prefs.spread, 800); } catch { /* not displayed yet */ }
     // Different spacing or font changes how the text flows into pages: measure the pages again.
     const t = window.setTimeout(() => { try { r.resize(viewer.current?.clientWidth ?? 800, viewer.current?.clientHeight ?? 600); } catch { /* not displayed yet */ } }, 80);
     localStorage.setItem("honkura-book-prefs", JSON.stringify(prefs));
@@ -341,6 +342,9 @@ function DisplaySettings({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Pref
   return (
     <>
       <Chips label="Page flipping" value={prefs.flow} onChange={(v) => set({ flow: v })} options={[["paginated", "Pages"], ["scrolled", "Scroll"]]} />
+      {prefs.flow === "paginated" && (
+        <Chips label="Page layout" value={prefs.spread} onChange={(v) => set({ spread: v })} options={[["auto", "Two pages (wide screens)"], ["none", "Single page"]]} />
+      )}
       <Chips label="Color mode" value={prefs.theme} onChange={(v) => set({ theme: v })} options={[["light", "Light"], ["sepia", "Sepia"], ["dark", "Dark"]]} />
       <Chips label="Font face" value={prefs.font} onChange={(v) => set({ font: v })} options={FONTS.map((f) => [f.value, f.label] as [string, string])} />
       <Stepper label="Font size" text={`${prefs.size}%`} minusDisabled={prefs.size <= 70} plusDisabled={prefs.size >= 250}

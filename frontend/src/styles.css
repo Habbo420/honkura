@@ -555,3 +555,10 @@ label.toggle input[type="checkbox"]:checked::after { transform: translateX(18px)
 }
 form.toolbar .search input { padding-left: .8rem; }
 form.toolbar .search .icon + input { padding-left: 2.2rem; }
+
+/* wide screens: the sheet floats in the middle instead of sitting on the bottom edge */
+@media (min-width: 900px) {
+  .sheet-backdrop { align-items: center; }
+  .reader-sheet, .reader-sheet.tall { border-radius: 24px; max-width: 680px; max-height: min(78vh, 760px); min-height: 0; margin-bottom: 4vh; }
+  .reader-sheet.tall { min-height: min(60vh, 560px); }
+}
