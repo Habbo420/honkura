@@ -49,6 +49,30 @@ Forgot the admin password?
 # in a container:  podman compose exec app honkura reset-password NAME
 ```
 
+## Putting it on a server
+
+On the server (any Linux box with Podman or Docker and git):
+
+```bash
+git clone <your repo address> honkura && cd honkura
+cp .env.example .env            # optional settings, see below
+podman compose up -d --build    # first build takes a few minutes
+```
+
+Then open `http://<server>:8000` and register: the first account becomes the admin. This starts Honkura, Suwayomi
+(extensions) and Transmission (torrents); nothing else needs setting up. Files live in `data/` and the database in
+`db/` next to `compose.yaml`, so put those folders on your RAID array (or change the paths in `compose.yaml`).
+
+- **Reach it only through Tailscale.** The simplest way to get https (needed for the installable phone app) is
+  `tailscale serve --bg 8000` on the server, then open the address it prints and set `HONKURA_SECURE_COOKIES=true` in
+  `.env`. Don't open port 8000 to the internet.
+- **Torrents:** Transmission needs port 51413 (TCP and UDP) open on your router or firewall for good speeds. It works
+  without, just slower. Pasted torrents land in `data/staging` and are imported into the library.
+- **Updating:** `git pull && podman compose up -d --build`. The database upgrades itself on start.
+- **Memory:** Suwayomi needs roughly 0.5-1 GB. Remove the `suwayomi` service from `compose.yaml` if you only want
+  MangaDex and novels.
+- **Novel plugins** work in the container (Node.js is built in).
+
 ## Mihon-style extensions (Suwayomi)
 
 `compose.yaml` also starts Suwayomi-Server, which runs Mihon-compatible extensions. Honkura talks to it;

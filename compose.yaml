@@ -15,10 +15,10 @@ services:
       - "8000:8000"
     environment:
       HONKURA_SUWAYOMI_URL: http://suwayomi:4567   # starting value; admins can change it in Settings
-      # Torrents (optional, see the "torrents" services below). Starting values; change them in Settings.
+      # Torrents (optional, see the "torrents" services below). Starting values.
       HONKURA_PROWLARR_URL: http://prowlarr:9696
       HONKURA_QBITTORRENT_URL: http://transmission:9091   # the torrent client's address (Transmission)
-      HONKURA_TORRENT_SAVE_PATH: /data/staging/honkura   # qBittorrent saves here; the app sees the same folder
+      HONKURA_TORRENT_SAVE_PATH: /data/staging/honkura   # Transmission saves here; the app sees the same folder
     volumes:
       - ./data:/data:Z   # books, manga, uploads - back this up
       - ./db:/db:Z       # the database - back this up
@@ -37,8 +37,8 @@ services:
       - suwayomi:/home/suwayomi/.local/share/Tachidesk
 
   # ---- Searching for books by name (optional): start with   podman compose --profile torrents up -d
-  # Pasting magnet links needs only Transmission below, which always starts. Honkura ships with NO indexers. You add the ones you choose in Prowlarr (http://localhost:9696),
-  # and copy its API key into Honkura: Settings -> Torrent downloads. Only use it for books you may legally download.
+  # Pasting magnet links needs only Transmission below, which always starts. Honkura ships with NO indexers: you add
+  # the ones you choose in Prowlarr (http://localhost:9696). Only use it for books you may legally download.
   prowlarr:
     profiles: ["torrents"]
     image: lscr.io/linuxserver/prowlarr:latest
@@ -58,8 +58,14 @@ services:
     restart: unless-stopped
     environment:
       TZ: Etc/UTC
+      PUID: "1000"   # same user as the app container, so both can read and write data/staging
+      PGID: "1000"
+      WHITELIST: "*.*.*.*"   # allow Honkura (another container) to talk to it; port 9091 is not open to the network
+      HOST_WHITELIST: "*"
     ports:
-      - "127.0.0.1:9091:9091"
+      - "127.0.0.1:9091:9091"   # this machine only (Transmission's own web page, if you ever want it)
+      - "51413:51413"           # the port other people's torrent programs connect to; open it on your router/firewall for speed
+      - "51413:51413/udp"
     volumes:
       - transmission:/config
       - ./data/staging:/data/staging:Z
