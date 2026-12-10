@@ -51,6 +51,8 @@ Forgot the admin password?
 
 ## Putting it on a server
 
+**Full step-by-step guide for an Ubuntu server: [docs/SETUP-UBUNTU.md](docs/SETUP-UBUNTU.md).** The short version:
+
 On the server (any Linux box with Podman or Docker and git):
 
 ```bash
