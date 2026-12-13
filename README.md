@@ -214,3 +214,7 @@ page scrolls sideways, a tap target is under 44 px, or tapping the sides of the 
 cd frontend && npm i --no-save playwright && npx playwright install chromium
 HONKURA_URL=http://127.0.0.1:8000 HONKURA_USER=name HONKURA_PASS=password node e2e/mobile.mjs
 ```
+
+## License
+
+[MIT](LICENSE): free to use, change and share. Honkura ships with no sources; you are responsible for what you add to it.
