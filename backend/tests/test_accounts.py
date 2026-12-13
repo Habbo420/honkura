@@ -170,3 +170,14 @@ def test_permission_flags(admin, make_user):
     admin.patch(f"/api/v1/users/{info['id']}", json={"can_torrent": True})
     assert friend.get("/api/v1/_test/torrent").status_code == 200
     assert admin.get("/api/v1/_test/torrent").status_code == 200  # admins always pass
+
+
+def test_each_person_can_hide_manga_or_books(admin):
+    me = admin.get("/api/v1/auth/me").json()
+    assert me["show_manga"] is True and me["show_books"] is True
+    r = admin.patch("/api/v1/auth/me", json={"show_books": False})
+    assert r.status_code == 200 and r.json()["show_books"] is False and r.json()["show_manga"] is True
+    assert admin.get("/api/v1/auth/me").json()["show_books"] is False
+    # at least one stays on
+    assert admin.patch("/api/v1/auth/me", json={"show_manga": False}).status_code == 400
+    assert admin.patch("/api/v1/auth/me", json={"show_books": True, "show_manga": False}).json()["show_manga"] is False

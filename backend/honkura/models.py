@@ -69,6 +69,8 @@ class User(Base):
     can_download: Mapped[bool] = mapped_column(Boolean, default=True)
     can_add_sources: Mapped[bool] = mapped_column(Boolean, default=False)
     can_torrent: Mapped[bool] = mapped_column(Boolean, default=False)
+    show_manga: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")  # own choice: manga/comics in my library
+    show_books: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")  # own choice: books in my library
     disabled: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 

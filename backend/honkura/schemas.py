@@ -30,8 +30,15 @@ class UserOut(BaseModel):
     can_download: bool
     can_add_sources: bool
     can_torrent: bool
+    show_manga: bool
+    show_books: bool
     disabled: bool
     created_at: datetime
+
+
+class PrefsIn(BaseModel):
+    show_manga: bool | None = None
+    show_books: bool | None = None
 
 
 class SetupStatus(BaseModel):

@@ -13,7 +13,7 @@ from ..config import Settings
 from ..deps import Auth, get_auth, get_db, get_settings
 from ..errors import ApiError
 from ..models import User
-from ..schemas import LoginIn, LoginOut, PasswordChangeIn, RegisterIn, SetupStatus, UserOut
+from ..schemas import LoginIn, LoginOut, PasswordChangeIn, PrefsIn, RegisterIn, SetupStatus, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -130,6 +130,19 @@ def logout(
 @router.get("/me", response_model=UserOut)
 def me(auth: Auth = Depends(get_auth)):
     return auth.user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_prefs(body: PrefsIn, auth: Auth = Depends(get_auth), db: DbSession = Depends(get_db)):
+    """Your own choices: whether manga/comics and books show in your library. At least one stays on."""
+    user = db.get(User, auth.user.id)
+    manga = user.show_manga if body.show_manga is None else body.show_manga
+    books = user.show_books if body.show_books is None else body.show_books
+    if not manga and not books:
+        raise ApiError(400, "nothing_to_show", "Keep at least one of Manga/Comic and Books turned on.")
+    user.show_manga, user.show_books = manga, books
+    db.commit()
+    return user
 
 
 @router.post("/password", status_code=204)

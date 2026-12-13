@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, qs, type Facets, type LibraryItem, type Page } from "../api";
+import { useAuth } from "../auth";
 import { DRAG_TYPE, FolderTree, useFolders } from "../components/Folders";
 import UploadDialog from "../components/UploadDialog";
 import { Cover, Empty, ErrorBox, Icon, Sentinel, Spinner } from "../components/ui";
@@ -24,7 +25,10 @@ export default function LibraryPage() {
   const [showPanel, setShowPanel] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  const kind = params.get("kind") ?? "";
+  const { user } = useAuth();
+  const showManga = user?.show_manga !== false, showBooks = user?.show_books !== false;
+  // Someone who turned one type off only ever sees the other; with both on, the tabs choose.
+  const kind = !showBooks ? "series" : !showManga ? "book" : (params.get("kind") ?? "");
   const scope = params.get("scope") ?? "library";
   const sort = params.get("sort") ?? "title";
   const unread = params.get("unread") === "1";
@@ -160,11 +164,13 @@ export default function LibraryPage() {
         </header>
 
         <div className="chips-row">
-          <div className="segmented" role="tablist" aria-label="Show">
-            {[["", "All"], ["series", "Manga"], ["book", "Books"]].map(([v, label]) => (
-              <button key={v} role="tab" aria-selected={kind === v} className={kind === v ? "on" : ""} onClick={() => set({ kind: v || null })}>{label}</button>
-            ))}
-          </div>
+          {showManga && showBooks && (
+            <div className="segmented" role="tablist" aria-label="Show">
+              {[["", "All"], ["series", "Manga/Comic"], ["book", "Books"]].map(([v, label]) => (
+                <button key={v} role="tab" aria-selected={kind === v} className={kind === v ? "on" : ""} onClick={() => set({ kind: v || null })}>{label}</button>
+              ))}
+            </div>
+          )}
           {activeFilters.map((p) => (
             <button key={p} className="chip" onClick={() => set({ [p]: null })}>
               {p === "folder" ? `Folder: ${folderName ?? "…"}` : `${p}: ${params.get(p)}`} <Icon name="close" size={14} />

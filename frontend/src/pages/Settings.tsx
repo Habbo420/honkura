@@ -14,6 +14,7 @@ export default function SettingsPage() {
         <h2>Your account</h2>
         <p>Logged in as <strong>{user?.username}</strong>{user?.role === "admin" && " (admin)"}.</p>
         <DeviceName />
+        <LibraryKinds />
         <ChangePassword />
         <button className="btn" onClick={logout}>Log out</button>
       </section>
@@ -42,6 +43,25 @@ function DeviceName() {
       </label>
       <button className="btn">{saved ? "Saved" : "Save"}</button>
     </form>
+  );
+}
+
+/** Each person chooses whether manga/comics and books show in their own library. */
+function LibraryKinds() {
+  const { user, refresh } = useAuth();
+  const [error, setError] = useState<unknown>(null);
+  if (!user) return null;
+  async function set(body: { show_manga?: boolean; show_books?: boolean }) {
+    setError(null);
+    try { await api("/auth/me", { method: "PATCH", body }); await refresh(); } catch (e) { setError(e); }
+  }
+  return (
+    <div className="stack">
+      <h3>Show in my library</h3>
+      <label className="toggle"><input type="checkbox" checked={user.show_manga} onChange={(e) => set({ show_manga: e.target.checked })} /> Manga/Comic</label>
+      <label className="toggle"><input type="checkbox" checked={user.show_books} onChange={(e) => set({ show_books: e.target.checked })} /> Books</label>
+      <ErrorBox error={error} />
+    </div>
   );
 }
 

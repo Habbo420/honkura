@@ -83,6 +83,8 @@ export type User = {
   can_download: boolean;
   can_add_sources: boolean;
   can_torrent: boolean;
+  show_manga: boolean;
+  show_books: boolean;
   disabled: boolean;
   created_at: string;
 };
