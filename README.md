@@ -11,14 +11,62 @@ and account management. Online sources: Mihon-style extensions through Suwayomi-
 browse, and torrents. Honkura ships with no sources of its own; you add the ones you choose. Browse, search every source at once, download chapters to the server,
 follow series (new chapters are found on a timer and downloaded), and fallback sources per series.
 
-## Run it for development (Fedora)
+## Run it for development
+
+You need **Python 3.12 or newer**, **Node.js 22 or newer** (the web app build, and novel plugins) and git.
+Optional: `unrar` or `unar` for CBR files, and Calibre for the best PDF to EPUB conversion.
+
+Pick your system, install the tools, then run the commands for it.
+
+### Fedora
 
 ```bash
+sudo dnf install -y git python3 nodejs npm
 python3 -m venv .venv
 .venv/bin/pip install -e 'backend[dev]'
 (cd frontend && npm install && npm run build)   # build the web app once
-.venv/bin/honkura serve          # open http://localhost:8000
+(cd backend/honkura/novelplugins && npm ci)     # only needed for novel plugins
+.venv/bin/honkura serve                         # open http://localhost:8000
 ```
+
+### Ubuntu (22.04 or 24.04)
+
+Ubuntu 22.04 ships Python 3.10, which is too old: use 24.04, or install Python 3.12 from the deadsnakes PPA first.
+The Node.js in Ubuntu's own packages is also too old, so get version 22 from NodeSource.
+
+```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip curl
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+python3 -m venv .venv
+.venv/bin/pip install -e 'backend[dev]'
+(cd frontend && npm install && npm run build)
+(cd backend/honkura/novelplugins && npm ci)
+.venv/bin/honkura serve                         # open http://localhost:8000
+```
+
+### Windows 10 or 11
+
+Install **Python 3.12+** (from python.org, tick "Add python.exe to PATH"), **Node.js 22 LTS** and **Git** from their
+websites, or with winget in PowerShell: `winget install Python.Python.3.12 OpenJS.NodeJS.LTS Git.Git`. Then open a new
+PowerShell window in the Honkura folder:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -e "backend[dev]"
+cd frontend; npm install; npm run build; cd ..
+cd backend\honkura\novelplugins; npm ci; cd ..\..\..
+.venv\Scripts\honkura serve                    # open http://localhost:8000
+```
+
+If PowerShell refuses to run `npm`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+I have only tested Honkura on Linux. Windows should work for development, but if you hit a problem, the most reliable
+route on Windows is **WSL**: install Ubuntu from the Microsoft Store (`wsl --install` in an administrator PowerShell)
+and follow the Ubuntu steps inside it. To run Honkura as a real server, use the container route below or the
+[guide](docs/GUIDE.md), not Windows.
+
+### Every system
 
 While working on the web app, run `npm run dev` in `frontend/` as well and open http://localhost:5173
 (it sends API calls to the server on port 8000).
@@ -29,7 +77,7 @@ The first account you register becomes the admin. After that, only the admin can
 Run the tests:
 
 ```bash
-cd backend && ../.venv/bin/pytest
+cd backend && ../.venv/bin/pytest      # Windows: ..\\.venv\\Scripts\\pytest
 ```
 
 ## Run it in a container
