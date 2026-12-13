@@ -3,10 +3,12 @@
 A self-hosted reading server for manga and books. It runs on a computer at home and lets
 several people read from any browser on the home network or over Tailscale.
 
-**Status: 0.0.15, Phase 5 done.** Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
+**Complete install-and-use guide: [docs/GUIDE.md](docs/GUIDE.md)** (from an empty Ubuntu server to reading, step by step).
+
+Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
 and account management. Online sources: Mihon-style extensions through Suwayomi-Server, novel plugins, websites you
-browse, and torrents. Honkura ships with no sources of its own; you add the ones you choose. Browse, search every source at once, download chapters for offline reading,
+browse, and torrents. Honkura ships with no sources of its own; you add the ones you choose. Browse, search every source at once, download chapters to the server,
 follow series (new chapters are found on a timer and downloaded), and fallback sources per series.
 
 ## Run it for development (Fedora)
@@ -49,11 +51,11 @@ Forgot the admin password?
 # in a container:  podman compose exec app honkura reset-password NAME
 ```
 
-**Updating from a web page instead of SSH:** see [docs/DEPLOY-PORTAINER.md](docs/DEPLOY-PORTAINER.md) (GitHub builds the image, Portainer pulls it).
+**Updating from a web page instead of SSH:** see section 2.5 (Method A) of the [guide](docs/GUIDE.md) (GitHub builds the image, Portainer pulls it).
 
 ## Putting it on a server
 
-**Full step-by-step guide for an Ubuntu server: [docs/SETUP-UBUNTU.md](docs/SETUP-UBUNTU.md).** The short version:
+**Full step-by-step guide for an Ubuntu server: [docs/GUIDE.md](docs/GUIDE.md).** The short version:
 
 On the server (any Linux box with Podman or Docker and git):
 
@@ -93,7 +95,7 @@ If an extension breaks, its source gets an amber dot in Browse after three failu
 ## Novels (plugins)
 
 Next to manga extensions, **Extensions → Novel plugins** runs plugins in the LNReader format, so novels work the
-same way manga does: browse, search, read online, optionally download, offline, and reading progress.
+same way manga does: browse, search, read online, optionally download, and reading progress.
 
 1. You need Node.js 22 or newer on the server (the container image already has it). In development run
    `npm ci` once in `backend/honkura/novelplugins`.
@@ -115,7 +117,7 @@ Things to know:
 Downloading is optional. On a source's preview page every chapter has a **Read** button: the server fetches the pages
 from the source as you turn them, and nothing is added to your library or stored (the series is only noted so your
 place can be remembered). In a library series, chapters that are not downloaded yet can be opened too and say
-"read online"; use **Download** only for the ones you want to keep, read when the source is down, or save for offline.
+"read online"; use **Download** only for the ones you want to keep, read when the source is down, or want a copy on the server.
 Reading online needs the source to be working, and your reading position and read marks work as usual.
 
 ## Following series and fallbacks
@@ -152,23 +154,6 @@ Many sites refuse to be shown inside another page. For those, use **Open in a ne
 paste it in Honkura. On an https address, **Let Honkura open magnet links** makes your browser send any magnet link you
 click straight to Honkura (it asks before downloading). This needs the torrent services set up (see above).
 
-## Reading away from home (offline)
-
-Open a book and press **Save offline**, or a series and choose **Save offline** (next 10 unread chapters, or
-everything on the server). The files are kept in the browser on that device. Without a connection the app
-opens on the **Saved** tab and you can read them, including your place, which is sent to the server when the
-connection is back. Signing out removes what was saved.
-
-Browsers only allow this on a **secure address**: `https://`, or `localhost`. Plain `http://server:8000` over
-Tailscale will not work for saving. The easy fix is Tailscale's own https:
-
-```
-tailscale serve --bg 8000        # then open the https://<server>.<tailnet>.ts.net address it prints
-```
-
-and set `HONKURA_SECURE_COOKIES=true` in `.env`. Install the web app to the phone's home screen
-(browser menu → Install app) for the best result.
-
 ## Reader apps (OPDS)
 
 `/opds` is a standard book catalogue (OPDS 1.2). In KOReader, Moon+ Reader, Librera and similar apps, add a
@@ -190,7 +175,7 @@ The database that was replaced is kept next to it as `honkura.db.before-restore-
 
 ## Do we need a native Android app?
 
-Not now. The web app installs to the home screen, reads manga, EPUB and PDF, saves titles for offline use and
+Not now. The web app installs to the home screen, reads manga, EPUB and PDF, and
 syncs the reading position; reader apps get the books through OPDS. A native app would add background
 downloads while the phone is asleep, push notifications for new chapters and a "share to Honkura" button.
 Build one only if one of those turns out to matter in daily use. The API is the same either way (login tokens
