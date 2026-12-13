@@ -172,9 +172,6 @@ above, and try again. Then press **Get Started** and click the **local** box.
    sign in over plain `http://` at home; see part 4 for the https option.
 6. Press **Deploy the stack**. After about a minute the stack shows green **running** with three containers.
 
-If the deploy says `denied` or `unauthorized`, the image is private. The project owner must open the package settings
-(<https://github.com/users/Habbo420/packages/container/honkura/settings>) and set the visibility to **Public**.
-
 #### Method B: plain commands (build on the server)
 
 ```bash
@@ -496,7 +493,7 @@ An admin can also press **Reset password** next to anyone in Settings, Accounts.
 |---|---|
 | The page will not open from another device | Check the server's address (`hostname -I`), that you typed `http://` and `:8000`, that you are on the same network, and that `sudo ufw status` allows port 8000 from your network. |
 | Portainer page says "timed out for security purposes" | Run `docker restart portainer`, get a new token with `docker logs portainer 2>&1 \| grep -i token`, and create the user within 5 minutes. |
-| Stack deploy says `denied` or `unauthorized` | The image is private. The owner must set the package to **Public** (step A4). |
+| Stack deploy says `not found` or cannot pull the image | Check that `IMAGE_TAG` is a real version number from the Actions page, with no `v` in front (for example `0.0.38`), and that the server has internet access. |
 | `port is already allocated` | Another copy of Honkura is running. Stop it (`docker compose down` in the old folder) before starting the stack. |
 | Honkura opens but asks you to make a new admin account | The data folder paths are wrong, so it started empty. Fix `HOST_DATA_PATH` and `HOST_DB_PATH` in the stack variables and update the stack. |
 | Cannot stay logged in over `http://` | `SECURE_COOKIES=true` is set. Set it to `false`, or use the https address. |
