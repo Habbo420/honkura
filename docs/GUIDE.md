@@ -46,10 +46,10 @@ You can remove `suwayomi` if you do not want manga extensions, and `transmission
 
 ### 2.1 Log in and update the server
 
-On your computer, open a terminal and connect (use your own user name and the server's address):
+On your computer, open a terminal and connect (use your own user name, and the server's address in place of `SERVER-ADDRESS`; on a home network it looks like `192.168.x.x`, and your router's device list shows it):
 
 ```bash
-$ ssh youruser@192.168.1.197
+$ ssh youruser@SERVER-ADDRESS
 ```
 
 Then bring the server up to date:
@@ -84,16 +84,15 @@ A firewall blocks everything you have not allowed. **Allow SSH first**, or you l
 
 ```bash
 $ sudo ufw allow 22/tcp
-$ sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp
-$ sudo ufw allow from 192.168.1.0/24 to any port 9443 proto tcp
+$ sudo ufw allow from YOUR-NETWORK to any port 8000 proto tcp
+$ sudo ufw allow from YOUR-NETWORK to any port 9443 proto tcp
 $ sudo ufw default deny incoming
 $ sudo ufw default allow outgoing
 $ sudo ufw enable
 $ sudo ufw status verbose
 ```
 
-Change `192.168.1.0/24` to your own home network if it differs (look at your computer's address: if it is
-`192.168.0.12`, use `192.168.0.0/24`). Port 8000 is Honkura and 9443 is Portainer (method A below). **Before closing your
+Replace `YOUR-NETWORK` with your home network written as the first three parts of your computer's address followed by `.0/24`. For example, if your computer's address is `192.168.0.12`, type `192.168.0.0/24`. Port 8000 is Honkura and 9443 is Portainer (method A below). **Before closing your
 terminal, open a second terminal and log in again to prove SSH still works.**
 
 > **Know this about Docker:** Docker puts its published ports in front of the firewall, so `ufw` does not fully
