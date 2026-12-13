@@ -45,8 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout: async () => {
       await api("/auth/logout", { method: "POST" }).catch(() => undefined);
       await forgetAll();  // saved titles belong to the person who saved them
-      qc.clear();
       qc.setQueryData(["me"], null);
+      window.location.replace("/");  // a fresh page: always lands on the login screen, nothing left over from the last account
     },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
