@@ -49,6 +49,8 @@ Forgot the admin password?
 # in a container:  podman compose exec app honkura reset-password NAME
 ```
 
+**Updating from a web page instead of SSH:** see [docs/DEPLOY-PORTAINER.md](docs/DEPLOY-PORTAINER.md) (GitHub builds the image, Portainer pulls it).
+
 ## Putting it on a server
 
 **Full step-by-step guide for an Ubuntu server: [docs/SETUP-UBUNTU.md](docs/SETUP-UBUNTU.md).** The short version:

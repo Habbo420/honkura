@@ -1,0 +1,53 @@
+# Honkura as a ready-made "stack": no building, it downloads the finished image from GitHub's registry.
+# Use it in Portainer (Stacks -> Add stack -> Web editor -> paste this) or with:
+#   docker compose -f deploy/stack.yaml --env-file .env up -d
+#
+# Variables (set them in Portainer's "Environment variables", or in .env):
+#   IMAGE_TAG        the version to run, for example 0.0.36 (change it to update)
+#   HOST_DATA_PATH   full path of the folder for books, manga and uploads, for example /srv/honkura/data
+#   HOST_DB_PATH     full path of the folder for the database, for example /srv/honkura/db
+#   SECURE_COOKIES   true only when you open Honkura over https
+services:
+  app:
+    image: ghcr.io/habbo420/honkura:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      HONKURA_SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      HONKURA_SUWAYOMI_URL: http://suwayomi:4567
+      HONKURA_QBITTORRENT_URL: http://transmission:9091
+      HONKURA_TORRENT_SAVE_PATH: /data/staging/honkura
+    volumes:
+      - ${HOST_DATA_PATH:-./data}:/data
+      - ${HOST_DB_PATH:-./db}:/db
+
+  suwayomi:
+    image: ghcr.io/suwayomi/suwayomi-server:stable
+    restart: unless-stopped
+    environment:
+      WEB_UI_ENABLED: "false"
+      TZ: Etc/UTC
+    volumes:
+      - suwayomi:/home/suwayomi/.local/share/Tachidesk
+
+  transmission:
+    image: lscr.io/linuxserver/transmission:latest
+    restart: unless-stopped
+    environment:
+      TZ: Etc/UTC
+      PUID: "1000"
+      PGID: "1000"
+      WHITELIST: "*.*.*.*"
+      HOST_WHITELIST: "*"
+    ports:
+      - "127.0.0.1:9091:9091"
+      - "51413:51413"
+      - "51413:51413/udp"
+    volumes:
+      - transmission:/config
+      - ${HOST_DATA_PATH:-./data}/staging:/data/staging
+
+volumes:
+  suwayomi:
+  transmission:
