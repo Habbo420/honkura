@@ -5,6 +5,11 @@ several people read from any browser on the home network or over Tailscale.
 
 **Complete install-and-use guide: [docs/GUIDE.md](docs/GUIDE.md)** (from an empty Ubuntu server to reading, step by step).
 
+<p align="center">
+  <img src="docs/images/library-desktop.jpg" alt="The Honkura library on a computer" width="760"><br>
+  <img src="docs/images/library-phone.jpg" alt="The Honkura library on a phone" width="220">
+</p>
+
 Web app with library, folders, uploads (EPUB, PDF, CBZ, CBR),
 manga reader, EPUB reader, PDF reader, PDF -> EPUB conversion, reading progress synced between devices,
 and account management. Online sources: Mihon-style extensions through Suwayomi-Server, novel plugins, websites you

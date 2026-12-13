@@ -277,6 +277,8 @@ checked) and **Backups** (6.2).
 
 ### 5.2 The Library
 
+![The Library on a computer](images/library-desktop.jpg)
+
 The Library is everything you can read. At the top: a **search** box (titles, authors, tags), **Filters**, a **sort**
 choice and **Upload**. Below that are the tabs **All**, **Manga/Comic** and **Books**.
 
@@ -380,6 +382,8 @@ box above it for magnet links. Honkura only remembers the address; it never visi
 shown inside another page: use **Open in a new tab** there instead.
 
 **Download a book:**
+
+![The Torrents page](images/torrents-desktop.jpg)
 
 1. Find the book on the site and copy its **magnet link** (right-click, **Copy link address**) or save its `.torrent` file.
 2. Open **Torrents** in the main menu. Paste the magnet link into the box and press Enter, or drop the `.torrent` file on
